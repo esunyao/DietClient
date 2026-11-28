@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
-  testWidgets('AppPage 滚动时保持标题和底部操作固定且末项可达', (tester) async {
+  testWidgets('AppPage 展开无底、滚动缩字且保留底部操作', (tester) async {
     _setViewport(tester, const Size(430, 960));
     const footerKey = ValueKey('fixed-footer');
     const lastRowKey = ValueKey('last-row');
@@ -57,7 +57,11 @@ void main() {
     );
     final titleRect = tester.getRect(find.text('固定标题'));
     expect(tester.widget<Text>(find.text('固定标题')).style?.fontSize, 28);
-    expect(titleRect.left, 24);
+    final expanded = tester.getRect(_header);
+    expect(_headerGlass, findsNothing);
+    expect(titleRect.left, expanded.left);
+    expect(expanded.left, 24);
+    expect(expanded.top, 32);
     final footerRect = tester.getRect(find.byKey(footerKey));
     expect(titleRect.top, greaterThanOrEqualTo(24));
     expect(
@@ -66,6 +70,16 @@ void main() {
     );
     expect(footerRect.bottom, lessThanOrEqualTo(960 - 34));
     expect(footerRect.bottom, greaterThan(960 - 34 * 2));
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    position.jumpTo(16);
+    await tester.pumpAndSettle();
+    final middleTitle = tester.widget<Text>(find.text('固定标题'));
+    expect(middleTitle.style?.fontSize, inExclusiveRange(18, 28));
+    expect(_headerGlass, findsNothing);
+    expect(tester.getSize(_header).width, lessThan(expanded.width));
+
     await tester.scrollUntilVisible(
       find.byKey(lastRowKey),
       240,
@@ -73,7 +87,19 @@ void main() {
     );
     await tester.ensureVisible(find.byKey(lastRowKey));
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.text('固定标题')), titleRect);
+    final compact = tester.getRect(_header);
+    expect(_headerGlass, findsOneWidget);
+    expect(tester.widget<Text>(find.text('固定标题')).style?.fontSize, 18);
+    expect(
+      tester.getCenter(find.text('固定标题')).dx,
+      closeTo(compact.center.dx, .1),
+    );
+    expect(compact.top, expanded.top);
+    expect(compact.center.dx, expanded.center.dx);
+    expect(compact.width, lessThan(expanded.width));
+    expect(compact.height, lessThan(expanded.height));
+    expect(find.text('固定标题'), findsOneWidget);
+    expect(find.text('10月2日 星期五'), findsNothing);
     expect(tester.getRect(find.byKey(footerKey)), footerRect);
     expect(
       tester.getRect(find.byKey(lastRowKey)).bottom,
@@ -247,7 +273,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('手机二级标题居中使用 23 字号并保留左侧返回命中区', (tester) async {
+  testWidgets('手机二级页展开和收起时标题居中且返回可点', (tester) async {
     _setViewport(tester, const Size(430, 960));
     var backTaps = 0;
     await tester.pumpWidget(
@@ -258,7 +284,7 @@ void main() {
           child: const AppPage(
             title: '二级标题',
             showBack: true,
-            children: [Text('二级内容')],
+            children: [Text('二级内容'), SizedBox(height: 1200)],
           ),
         ),
       ),
@@ -276,7 +302,52 @@ void main() {
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(backTaps, 1);
+    tester.state<ScrollableState>(find.byType(Scrollable)).position.jumpTo(96);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(title).center.dx, closeTo(215, .1));
+    expect(tester.getRect(back).size, const Size(44, 44));
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(backTaps, 2);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('手机长标题在大字号胶囊内换行并保留右侧操作', (tester) async {
+    _setViewport(tester, const Size(360, 820));
+    const title = '在较大的系统字号下也需要保留完整的页面标题';
+    var actions = 0;
+    await _pumpShell(
+      tester,
+      textScale: 1.6,
+      page: AppPage(
+        title: title,
+        showBack: true,
+        trailing: IconButton(
+          tooltip: '额外操作',
+          onPressed: () => actions++,
+          icon: const Icon(Icons.more_horiz),
+        ),
+        children: const [SizedBox(height: 1400)],
+      ),
+    );
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    final titleFinder = find.text(title);
+    final action = find.byTooltip('额外操作');
+    for (final offset in [0.0, 16.0, 30.0, 60.0]) {
+      position.jumpTo(offset);
+      await tester.pumpAndSettle();
+      final titleRect = tester.getRect(titleFinder);
+      final capsuleRect = tester.getRect(_header);
+      expect(titleRect.height, greaterThan(48));
+      expect(capsuleRect.contains(titleRect.topLeft), isTrue);
+      expect(capsuleRect.contains(titleRect.bottomRight), isTrue);
+      expect(action.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(action);
+    expect(actions, 1);
   });
 
   testWidgets('AdaptiveColumns 在 1194 视口使用 754/352 双栏及 24 间距', (tester) async {
@@ -482,6 +553,29 @@ void main() {
     );
     expect(meals.left, 24);
     expect(tester.takeException(), isNull);
+
+    final body = find
+        .descendant(of: find.byType(AppPage), matching: find.byType(Scrollable))
+        .first;
+    final position = tester.state<ScrollableState>(body).position;
+    final expanded = tester.getRect(_header);
+    expect(_headerGlass, findsNothing);
+    position.jumpTo(48);
+    await tester.pumpAndSettle();
+    expect(find.text('${demoDate.month}月${demoDate.day}日'), findsOneWidget);
+    expect(find.text('今天，好好吃饭'), findsNothing);
+    expect(tester.getSize(_header), const Size(152, 44));
+    final glass = tester.widget<GlassSurface>(_headerGlass);
+    final bottomTab = tester.widget<AppBottomNavigation>(
+      find.byType(AppBottomNavigation),
+    );
+    expect(glass.mode, bottomTab.glassMode);
+    expect(glass.reduceTransparency, bottomTab.reduceTransparency);
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('今天，好好吃饭'), findsOneWidget);
+    expect(tester.getRect(_header), expanded);
+    expect(_headerGlass, findsNothing);
   });
 
   testWidgets('演示平板机构首页将待确认晚餐放在营养与餐食右侧', (tester) async {
@@ -586,6 +680,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 }
+
+final _header = find.byKey(const ValueKey('page-floating-header-content'));
+final _headerGlass = find.descendant(
+  of: _header,
+  matching: find.byType(GlassSurface),
+);
 
 void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;

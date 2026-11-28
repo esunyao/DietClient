@@ -36,6 +36,22 @@ void main() {
         ),
       );
       await tester.pump();
+      if (page is MealPlanScreen) {
+        final header = find.byType(SliverPersistentHeader);
+        final title = find.descendant(
+          of: header,
+          matching: find.text('下一餐怎么吃'),
+        );
+        final scrollable = find.byType(Scrollable);
+        final position = tester.state<ScrollableState>(scrollable).position;
+        expect(title, findsOneWidget);
+        expect(position.maxScrollExtent, 0);
+        final titleRect = tester.getRect(title);
+        await tester.drag(scrollable, const Offset(0, -160));
+        await tester.pumpAndSettle();
+        expect(position.pixels, 0);
+        expect(tester.getRect(title), titleRect);
+      }
       expect(find.text('暂未支持'), findsOneWidget);
       expect(find.text('设计样例 · 演示数据'), findsNothing);
       expect(find.text('生成新报告（演示）'), findsNothing);

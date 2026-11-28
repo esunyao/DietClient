@@ -8,9 +8,11 @@
 
 AppLayout 集中维护手机左右24、宽屏左右32、栏距24、840导航断点和1194最大页面宽度；AdaptiveColumns 根据自身可用约束在960及以上分双栏，等价于原1024窗口扣除两侧32。双栏按754:352分配，窄容器仍合为单栏，不因屏幕宽就强塞双栏。AppTypography 提供主标题28、二级标题23、区块19、正文14–16、辅助12–13与主数值39。
 
-AppPage 保留 title、subtitle、children、trailing、showBack、footer，支持局部 titleStyle/mobileGutter（个人首页24号与20边距），新增 eyebrow（标题上方说明）与 demoLabel（默认 null；演示页面显式传入“设计样例 · 演示数据”）。手机二级页标题23居中，左侧返回保留44命中区；平板页标题28，右侧 demoLabel 与 trailing 纵排。常规高度标题和 footer 固定，业务 ListView 独立滚动，不再插入额外科学图标提示行。按实际可用高度扣除顶部导航覆盖量后不足随系统文字缩放的300时，标题与 footer 并入同一 ListView，顶部导航覆盖区仍留在滚动区外；字段可完整滚入视口，footer 可滚动触达。键盘开闭及高度模式切换保持业务子项槽位与 Scrollable，不重挂载内部表单和字段。页面统一消费系统安全区；AppPageScope.topInset/bottomInset 只表示导航覆盖量，不包含系统安全区，onLogout 可选回调由应用传入，包不处理会话。没有 footer 时，列表底部一次预留安全区及导航覆盖；有 footer 时，安全区由外层 SafeArea 消费，不重复加入列表与 footer。
+AppPage 统一使用 CustomScrollView。窄屏页头与正文共用视口，宽屏页头在常规高度时固定在视口外，右侧纵排演示标记和右侧内容。实际可用高度扣除顶部导航覆盖量后不足随系统文字缩放的300时，页头可随正文滚出，footer 移入列表末尾。键盘开闭及高度模式切换保持正文子项槽位和 Scrollable。AppPageScope.topInset/bottomInset 表示导航覆盖量，系统安全区由 AppPage 统一消费。有 footer 时底部安全区由 SafeArea 消费，无 footer 时随列表底部留白消费。
 
 AppBottomNavigation 和 AppTopNavigation 只负责展示与选中回调，不依赖应用路由。手机岛完整最大340×58、收紧248×48、迷你184×44；公开 AppNavigationState 对应三态，连续进度先淡出文字再收窄。当前泡横拖跟手预览，抬起/取消以150ms吸附；迷你首手势仅展开。最小44触控，纯图标仍有语义与键盘选择；宽屏使用横向文字 tab。底栏文本按系统 TextScaler 测量增长，顶部导航高度同步增长，应用使用相同高度预留覆盖区。
+
+窄屏 AppPage 共用 PageFloatingHeader。展开文字直接放在页面上，完全收起后使用底部导航同款 GlassSurface，与底部 Tab 共用玻璃档位、减少透明度与能力回退。普通标题随滚动缩至18并居中，长标题按系统字号换行。手机二级页展开标题23，返回及右侧操作保留至少44的区域。compactEyebrow 覆盖收起时的标题，headerAvatar 提供可缩放的装饰头像，交互控件走 trailing。内容一屏可容纳时保持展开，短视口或减少动态时展开页头随正文滚出。窄屏演示标记随正文滚动。
 
 ## 卡片与标准控件
 

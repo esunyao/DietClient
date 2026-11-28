@@ -7,6 +7,8 @@ import '../../../../core/nutrition/application/analysis_polling.dart';
 import '../../../../core/nutrition/application/nutrition_providers.dart';
 import '../../../../core/presentation/account_identity.dart';
 import '../../../../core/presentation/current_date.dart';
+import '../../../../core/presentation/display_state.dart';
+import '../home_header_date.dart';
 import '../widgets/home_summary.dart';
 import '../widgets/personal_home_content.dart';
 
@@ -17,6 +19,8 @@ class NativeHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(currentDateProvider);
+    final headerDate = formatHomeHeaderDate(date);
+    final institution = ref.watch(displayStateProvider.select(_isInstitution));
     final today = formatIsoDate(date);
     final query = (
       dateFrom: today,
@@ -37,8 +41,9 @@ class NativeHomeScreen extends ConsumerWidget {
       title: '今天，好好吃饭',
       titleStyle: AppTypography.pageTitle.copyWith(fontSize: 24),
       mobileGutter: 20,
-      eyebrow: '${date.month}月${date.day}日，星期${'一二三四五六日'[date.weekday - 1]}',
-      trailing: const AccountAvatar(size: 48),
+      eyebrow: headerDate.full,
+      compactEyebrow: institution ? null : headerDate.compact,
+      headerAvatar: const AccountAvatar(size: 48),
       children: [
         // 存在待分析记录时驱动轮询，空闲状态下仅失效对应查询。
         NutritionPolling(
@@ -88,6 +93,8 @@ class NativeHomeScreen extends ConsumerWidget {
       ],
     );
   }
+
+  static bool _isInstitution(DisplayState state) => state.isInstitution;
 
   static List<MealEntry> _adaptMealEntries(List<MealHistoryItem> entries) => [
     for (final meal in entries)

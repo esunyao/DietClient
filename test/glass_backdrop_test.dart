@@ -83,11 +83,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('AppPage 顶部覆盖量移动固定标题但保留业务滚动位置', (tester) async {
-    Widget build(double inset) => MaterialApp(
+  testWidgets('AppPage 更新顶部覆盖量和玻璃偏好时保留滚动位置', (tester) async {
+    Widget build(
+      double inset, {
+      GlassMode mode = GlassMode.standard,
+      bool reduceTransparency = false,
+    }) => MaterialApp(
       theme: AppTheme.light,
       home: AppPageScope(
         topInset: inset,
+        glassMode: mode,
+        reduceTransparency: reduceTransparency,
         onBackFallback: () {},
         child: AppPage(
           title: 'Page',
@@ -99,14 +105,47 @@ void main() {
       ),
     );
     await tester.pumpWidget(build(0));
-    final headerTop = tester.getTopLeft(find.text('Page')).dy;
+    final header = find.byKey(const ValueKey('page-floating-header-content'));
+    final headerTop = tester.getTopLeft(header).dy;
     await tester.drag(find.byType(Scrollable), const Offset(0, -160));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('Page')).dy, headerTop);
+    expect(tester.getTopLeft(header).dy, headerTop);
     final contentTop = tester.getTopLeft(find.text('Content 4')).dy;
-    await tester.pumpWidget(build(84));
-    expect(tester.getTopLeft(find.text('Page')).dy, headerTop + 84);
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    final offset = position.pixels;
+    expect(
+      tester.widget<GlassSurface>(find.byType(GlassSurface)).mode,
+      GlassMode.standard,
+    );
+
+    await tester.pumpWidget(
+      build(84, mode: GlassMode.off, reduceTransparency: true),
+    );
+    expect(tester.getTopLeft(header).dy, headerTop + 84);
     expect(tester.getTopLeft(find.text('Content 4')).dy, contentTop + 84);
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position,
+      same(position),
+    );
+    expect(position.pixels, offset);
+    final surface = tester.widget<GlassSurface>(find.byType(GlassSurface));
+    expect(surface.mode, GlassMode.off);
+    expect(surface.reduceTransparency, isTrue);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpAndSettle();
+    expect(position.pixels, offset);
+    expect(header, findsNothing);
+
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(header, findsOneWidget);
+    expect(find.byType(GlassSurface), findsNothing);
+    expect(tester.widget<Text>(find.text('Page')).style?.fontSize, 28);
     expect(tester.takeException(), isNull);
   });
 

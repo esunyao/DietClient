@@ -11,6 +11,7 @@ import 'package:diet_client/features/meal/presentation/screens/native_meal_detai
 import 'package:diet_client/features/meal/presentation/screens/native_meal_history_screen.dart';
 import 'package:diet_client/features/meal/presentation/widgets/meal_photo_widgets.dart';
 import 'package:diet_client/features/meal/presentation/widgets/native_meal_widgets.dart';
+import 'package:diet_ui/diet_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -399,7 +400,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(requested.length, lessThan(20));
-      await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+      final scrollable = find
+          .descendant(
+            of: find.byType(AppPage),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.drag(scrollable, const Offset(0, -700));
       await tester.pumpAndSettle();
       expect(requested, isNotEmpty);
       expect(requested.length, lessThan(20));

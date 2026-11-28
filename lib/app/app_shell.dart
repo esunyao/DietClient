@@ -157,6 +157,8 @@ class _AppShellState extends ConsumerState<AppShell> {
             ref.read(navigationManagerProvider).goHome(context),
         onLogout: uiPreview ? null : _logout,
         uiPreview: uiPreview,
+        glassMode: prefs.glassMode,
+        reduceTransparency: prefs.reduceTransparency,
         topInset: sidebar
             ? 0
             : wide
