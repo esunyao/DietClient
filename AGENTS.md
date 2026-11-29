@@ -82,7 +82,7 @@
 
 存在 `.codegraph/` 时先用 CodeGraph 理解或定位代码；缺失时不主动建索引。按需使用确实相关且可用的 skills，先读取并说明用途，不假称调用不可用工具。本轮允许新增已批准的偏好、安全存储、时区及必要直接依赖，不升级无关锁定依赖；优先成熟库、Flutter 标准控件和薄封装，用实际约束与逻辑尺寸 tokens 校准布局，不引入 ScreenUtil 式全局缩放，不关闭系统文字缩放。
 
-计划阶段禁止子 agent；批准后先将新规划落入 doc-project/ 并确定共享接口与互斥文件归属。最多三个 **yumeyuki/gpt-6.1-sol / high** 子 agent 分工实施，不再派生、不自行提交；入口拒绝精确模型时报告，不擅自替换供应商。主 agent 审查、集成并用 Git 命令拆分提交。全部工作在当前分支和目录完成，不创建工作树、不切换分支、不并发改同一文件、不并发提交。
+计划阶段禁止子 agent；批准后先将新规划落入 doc-project/ 并确定共享接口与互斥文件归属。入口拒绝精确模型时报告，不擅自替换供应商。主 agent 审查、集成并用 Git 命令拆分提交。全部工作在当前分支和目录完成，不创建工作树、不切换分支、不并发改同一文件、不并发提交。
 
 依赖方向：main → app → features → core/demo/packages。feature 不横向导入；packages 不依赖应用。共享展示模型放 diet_models，设计系统放 diet_ui，业务演示状态放 demo。diet_oidc 是不依赖 Authentik、Flutter、Riverpod、Cookie 的纯 Dart 通用协议包；diet_auth 是依赖 diet_oidc 的纯 Dart Authentik Flow Executor，使用 Dio 内存 Cookie。应用 core/config 装配配置，core/session 保留内存会话，auth/application 控制登录；Web 平台差异由协议包条件导出隔离。统一路径协议位于 core，路由注册位于 app；本轮沿用现有层次，不造空 data/domain/repository 层、不机械搬文件。一个页面一个文件，feature 内复用放本 feature 的 widgets。
 
