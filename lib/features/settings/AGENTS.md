@@ -6,6 +6,6 @@
 
 预览使用有界的实体插画背景和独立镜片；Windows 后端由共享 GlassBackdrop 承载。[聚焦回归](../../../test/glass_backdrop_test.dart)。
 
-Android/Windows 外观持久化入口：[ui_preferences.dart](../../core/presentation/ui_preferences.dart)；真实重置只恢复外观（含紧凑历史列表）。[偏好回归](../../../test/preferences_functional_test.dart)。
+Android/Windows 外观持久化入口：[ui_preferences.dart](../../core/presentation/ui_preferences.dart)；真实重置只恢复外观（含紧凑历史列表与精简分量浮层）。[分量选择](presentation/widgets/meal_portion_style_choice.dart) · [偏好回归](../../../test/preferences_functional_test.dart)。
 
 真实模式和遮罩来自 [display_state](../../core/presentation/display_state.dart)，与 Web 预览的 demo 状态独立；回归见 [display_state_test](../../../test/display_state_test.dart)。

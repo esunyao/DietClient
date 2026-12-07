@@ -373,8 +373,19 @@ class _MealItemEditCard extends StatelessWidget {
 
   String? _preview(MealItemEdit item, String code) {
     final base = double.tryParse(item.amounts[code] ?? ''), r = item.ratio;
-    return base == null || r == null
+    final unit =
+        item.original?.baseNutrients
+            .where((v) => v.nutrientCode == code)
+            .firstOrNull
+            ?.unit ??
+        kCoreNutrientFields.where((f) => f.$1 == code).firstOrNull?.$3 ??
+        switch (code) {
+          'SODIUM' => 'mg',
+          'DIETARY_FIBER' => 'g',
+          _ => '',
+        };
+    return base == null || !base.isFinite || base < 0 || r == null
         ? null
-        : '实际摄入 ${formatNutrientAmount(base * r)} ${item.original?.baseNutrients.where((v) => v.nutrientCode == code).firstOrNull?.unit ?? ''}';
+        : '实际摄入 ${formatNutrientAmount(base * r)} $unit';
   }
 }

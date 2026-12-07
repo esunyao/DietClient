@@ -15,6 +15,7 @@ import '../widgets/native_meal_widgets.dart';
 import '../widgets/meal_portion_summary_card.dart';
 import '../widgets/portion_sheet_panel.dart';
 import '../widgets/portion_plate_card.dart';
+import '../../application/portion_preview.dart';
 
 /// 原生真实餐食详情页面，负责展示详情、触发重试分析、确认删除和跳转修正页。
 class NativeMealDetailScreen extends ConsumerStatefulWidget {
@@ -146,9 +147,15 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
     if (ref.read(uiPreferencesProvider).mealPortionStyle ==
         MealPortionStyle.plate) {
       setState(() {
-        _draftDiners = n;
+        _draftDiners = n == meal.dinersCount ? null : n;
         for (final c in changes) {
-          _draft[c.itemId] = c;
+          final original = meal.items.firstWhere((i) => i.itemId == c.itemId);
+          if (original.consumedRatio == c.ratio &&
+              original.isSoloPortion == c.solo) {
+            _draft.remove(c.itemId);
+          } else {
+            _draft[c.itemId] = c;
+          }
           _invalid.remove(c.itemId);
         }
       });
@@ -224,6 +231,12 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
         ref.watch(uiPreferencesProvider).mealPortionStyle ==
         MealPortionStyle.plate;
     ref.listen(sessionEpochProvider, (_, _) => setState(_clearDraft));
+    ref.listen(uiPreferencesProvider.select((p) => p.mealPortionStyle), (
+      previous,
+      next,
+    ) {
+      if (previous != next && _dirty) setState(_clearDraft);
+    });
     return UnsavedForm(
       dirty: _dirty,
       busy: _busy,
@@ -294,7 +307,12 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                   // 照片区域与营养分析状态解耦，由照片条内部独立处理加载与重试。
                   MealPhotoStrip(mealId: meal.mealId),
                   const SizedBox(height: 16),
-                  _MealNutrientSummaryCard(nutrients: meal.nutrients),
+                  _MealNutrientSummaryCard(
+                    nutrients: plate && _dirty
+                        ? mealPortionNutrients(meal, (i) => _portion(i).ratio)
+                        : meal.nutrients,
+                    preview: plate && _dirty,
+                  ),
                   const SizedBox(height: 16),
                   const SectionHeading(title: '菜品与份量'),
                   for (var i = 0; i < meal.items.length; i++)
@@ -370,9 +388,13 @@ class _MealHeaderCard extends StatelessWidget {
 }
 
 class _MealNutrientSummaryCard extends StatelessWidget {
-  const _MealNutrientSummaryCard({required this.nutrients});
+  const _MealNutrientSummaryCard({
+    required this.nutrients,
+    required this.preview,
+  });
 
   final List<NutrientValue> nutrients;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -380,6 +402,8 @@ class _MealNutrientSummaryCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeading(title: '本餐营养'),
+        if (preview)
+          const Text('当前分量预览，保存后更新当日与趋势。', style: AppTypography.small),
         const SizedBox(height: 12),
         NativeNutrients(values: nutrients),
         const SizedBox(height: 12),
@@ -412,8 +436,11 @@ class _MealItemCard extends StatelessWidget {
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           Text(
-            '${formatNutrientAmount(item.estimatedWeightG)} g · ${item.dataSource}'
+            '实吃 ${formatNutrientAmount(item.consumedWeightG)} g / 整份 ${formatNutrientAmount(item.estimatedWeightG)} g · ${item.dataSource}'
             '${item.userCorrected ? ' · 已人工修正' : ''}',
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
           NativeNutrients(values: item.nutrients),
           ActionChip(

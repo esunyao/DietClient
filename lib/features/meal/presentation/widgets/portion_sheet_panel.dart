@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/nutrition/application/nutrition_providers.dart';
 import '../../../../core/presentation/ui_preferences.dart';
+import '../../application/portion_preview.dart';
 
 class PortionSheetPanel extends StatefulWidget {
   const PortionSheetPanel({
@@ -157,7 +158,7 @@ class _PortionSheetState extends State<PortionSheetPanel> {
                     '加份生效中',
                     style: TextStyle(color: AppColors.primary),
                   ),
-                if (ai != null && ai != r)
+                if (ai != null && !samePortionChoice(ai, r))
                   TextButton(
                     onPressed: () => change(ai, current.solo),
                     child: Text('恢复 AI 估算 ${(ai * 100).round()}%'),
@@ -168,7 +169,7 @@ class _PortionSheetState extends State<PortionSheetPanel> {
                     for (final v in [0, 25, 50, 75, 100, 150, 200])
                       ChoiceChip(
                         label: Text('$v%', style: figures),
-                        selected: r == v / 100,
+                        selected: samePortionChoice(r, v / 100),
                         onSelected: (_) => change(v / 100, current.solo),
                       ),
                   ],
@@ -216,8 +217,9 @@ class _PortionSheetState extends State<PortionSheetPanel> {
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('我独享此菜'),
+                    subtitle: const Text('切换共餐人数时保持此菜比例不变'),
                     value: current.solo,
-                    onChanged: (v) => change(v ? 1 : r, v),
+                    onChanged: error == null ? (v) => change(r, v) : null,
                   ),
                 ),
                 FilledButton(

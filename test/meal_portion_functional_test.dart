@@ -2,6 +2,8 @@ import 'package:diet_client/core/nutrition/application/nutrition_providers.dart'
 import 'package:diet_client/core/presentation/ui_preferences.dart';
 import 'package:diet_client/core/presentation/unsaved_form.dart';
 import 'package:diet_client/features/meal/application/meal_edit.dart';
+import 'package:diet_client/features/meal/application/portion_preview.dart';
+import 'package:diet_client/features/meal/presentation/widgets/native_meal_widgets.dart';
 import 'package:diet_client/features/meal/presentation/screens/native_meal_detail_screen.dart';
 import 'package:diet_client/features/meal/presentation/widgets/portion_plate_card.dart';
 import 'package:diet_client/features/meal/presentation/widgets/portion_sheet_panel.dart';
@@ -18,7 +20,15 @@ class _Api extends FakeCaptureApi {
   @override
   Future<Meal> meal(String id) async {
     final json = mealJson();
-    final original = (json['items'] as List).first as Map<String, dynamic>;
+    final original = Map<String, dynamic>.of(
+      (json['items'] as List).first as Map<String, dynamic>,
+    );
+    original.addAll({
+      'consumedRatio': .25,
+      'consumedWeightG': 37.5,
+      'aiConsumedRatio': .6,
+      'baseNutrients': original['nutrients'],
+    });
     json['items'] = [
       original,
       {...original, 'itemId': '2', 'displayName': '米饭', 'sequenceNo': 2},
@@ -48,6 +58,8 @@ void main() {
     final meal = Meal.fromJson(json);
     expect(meal.dinersCount, 1);
     final edit = MealItemEdit(original: meal.items.single);
+    expect(edit.percent, '25');
+    expect(MealItemEdit().percent, '100');
     for (final v in ['50', '150', '100', '0', '300']) {
       edit.percent = v;
       final input = edit.toInput();
@@ -56,6 +68,19 @@ void main() {
     }
     edit.percent = '300.01';
     expect(edit.toInput, throwsFormatException);
+  });
+
+  test('按整份预览保留非核心营养与单位，未测量的指标保持未知', () async {
+    final meal = await _Api().meal('1');
+    final totals = mealPortionNutrients(
+      meal,
+      (i) => i.sequenceNo == 1 ? 0 : 1.5,
+    );
+    expect(nutrientAmount(totals, 'ENERGY_KCAL'), 150);
+    expect(totals.singleWhere((n) => n.nutrientCode == 'IRON').unit, 'mg');
+    expect(nutrientAmount(totals, 'IRON'), 3.75);
+    expect(nutrientAmount(totals, 'SODIUM'), isNull);
+    expect(samePortionChoice(.3333, 1 / 3), isTrue);
   });
 
   for (final width in [430.0, 1194.0]) {
@@ -89,6 +114,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      expect(find.textContaining('实吃 37.50 g / 整份 150 g'), findsWidgets);
       final toggle = find.byType(ActionChip).first;
       await t.ensureVisible(toggle);
       await t.pumpAndSettle();
@@ -107,6 +133,15 @@ void main() {
       expect(find.text('请输入 0% 至 300% 对应的分量'), findsOneWidget);
       await t.enterText(input, '300');
       await t.pumpAndSettle();
+      t
+          .widget<SwitchListTile>(
+            find.descendant(
+              of: find.byType(PortionSheetPanel),
+              matching: find.byType(SwitchListTile),
+            ),
+          )
+          .onChanged!(true);
+      await t.pumpAndSettle();
       final save = find.text('保存分量');
       await t.ensureVisible(save);
       await t.pumpAndSettle();
@@ -114,12 +149,23 @@ void main() {
       t.view.resetViewInsets();
       await t.pumpAndSettle();
       expect(api.writes.single.single.ratio, 3);
+      expect(api.writes.single.single.solo, isTrue);
       await c
           .read(uiPreferencesProvider.notifier)
           .setMealPortionStyle(MealPortionStyle.plate);
       await t.pumpAndSettle();
       expect(find.byType(PortionPlateCard), findsNWidgets(2));
       expect(find.byType(PortionSheetPanel), findsNothing);
+      final firstCard = find.byType(PortionPlateCard).first;
+      final restore = find.descendant(
+        of: firstCard,
+        matching: find.text('恢复 AI'),
+      );
+      await t.ensureVisible(restore);
+      await t.tap(restore);
+      await t.pumpAndSettle();
+      expect(t.widget<PortionPlateCard>(firstCard).change.ratio, .6);
+      expect(api.writes, hasLength(1));
       final plateInput = find.descendant(
         of: find.byType(PortionPlateCard).first,
         matching: find.byType(TextField),
@@ -150,6 +196,25 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(more);
       await t.pumpAndSettle();
+      final secondCard = find.byType(PortionPlateCard).last;
+      t
+          .widget<SwitchListTile>(
+            find.descendant(
+              of: secondCard,
+              matching: find.byType(SwitchListTile),
+            ),
+          )
+          .onChanged!(true);
+      await t.pumpAndSettle();
+      final lists = t
+          .widgetList<NativeNutrients>(find.byType(NativeNutrients))
+          .toList();
+      expect(lists.map((w) => nutrientAmount(w.values, 'ENERGY_KCAL')), [
+        150,
+        0,
+        150,
+      ]);
+      expect(find.textContaining('保存后更新当日与趋势'), findsOneWidget);
       expect(api.writes.length, 1);
       final confirm = find.text('保存分量调整');
       await t.ensureVisible(confirm);
@@ -158,7 +223,20 @@ void main() {
       await t.pumpAndSettle();
       expect(api.writes.length, 2);
       expect(api.writes.last.map((v) => v.ratio), [0, 1.5]);
+      expect(api.writes.last.last.solo, isTrue);
       expect(t.widget<UnsavedForm>(find.byType(UnsavedForm)).dirty, isFalse);
+      await t.ensureVisible(more);
+      await t.pumpAndSettle();
+      await t.tap(more);
+      await t.pumpAndSettle();
+      expect(t.widget<UnsavedForm>(find.byType(UnsavedForm)).dirty, isTrue);
+      await c
+          .read(uiPreferencesProvider.notifier)
+          .setMealPortionStyle(MealPortionStyle.sheet);
+      await t.pumpAndSettle();
+      expect(find.byType(PortionPlateCard), findsNothing);
+      expect(t.widget<UnsavedForm>(find.byType(UnsavedForm)).dirty, isFalse);
+      expect(api.writes, hasLength(2));
       expect(t.takeException(), isNull);
     });
   }

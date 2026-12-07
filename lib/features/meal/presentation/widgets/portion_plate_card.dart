@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/nutrition/application/nutrition_providers.dart';
 import 'portion_plate_painter.dart';
+import 'native_meal_widgets.dart';
+import '../../application/portion_preview.dart';
 
 class PortionPlateCard extends StatefulWidget {
   const PortionPlateCard({
@@ -186,10 +188,12 @@ class _PlateState extends State<PortionPlateCard> {
                     label: Text(
                       entry.key,
                       style: figures.copyWith(
-                        color: entry.value == r ? Colors.white : AppColors.ink,
+                        color: samePortionChoice(entry.value, r)
+                            ? Colors.white
+                            : AppColors.ink,
                       ),
                     ),
-                    selected: entry.value == r,
+                    selected: samePortionChoice(entry.value, r),
                     showCheckmark: false,
                     selectedColor: AppColors.primary,
                     onSelected: widget.enabled
@@ -198,15 +202,30 @@ class _PlateState extends State<PortionPlateCard> {
                   ),
               ],
             ),
+            NativeNutrients(values: portionNutrients(item, r)),
+            if (item.aiConsumedRatio case final ai?)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'AI 估残 ${(ai * 100).round()}%',
+                    style: figures.copyWith(color: AppColors.amberInk),
+                  ),
+                  if (!samePortionChoice(ai, r))
+                    TextButton(
+                      onPressed: widget.enabled ? () => pick(ai) : null,
+                      child: const Text('恢复 AI'),
+                    ),
+                ],
+              ),
             Material(
               type: MaterialType.transparency,
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('我独享此菜'),
+                subtitle: const Text('切换共餐人数时保持此菜比例不变'),
                 value: widget.change.solo,
-                onChanged: widget.enabled
-                    ? (v) => pick(v ? 1 : r, solo: v)
-                    : null,
+                onChanged: widget.enabled ? (v) => pick(r, solo: v) : null,
               ),
             ),
             if (item.notes != null) Text(item.notes!),

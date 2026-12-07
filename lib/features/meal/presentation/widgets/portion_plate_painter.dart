@@ -19,8 +19,20 @@ class PortionPlatePainter extends CustomPainter {
       -math.pi / 2,
       math.pi * 2 * ratio.clamp(0, 1),
       true,
-      brush..color = AppColors.primary,
+      brush..color = AppColors.primary.withValues(alpha: .24),
     );
+    if (ratio > 0) {
+      canvas.drawArc(
+        disk,
+        -math.pi / 2,
+        math.pi * 2 * ratio.clamp(0, 1),
+        ratio < 1,
+        brush
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..color = AppColors.primary,
+      );
+    }
     brush
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1

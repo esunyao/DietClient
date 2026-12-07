@@ -5,7 +5,9 @@ class MealItemEdit {
   MealItemEdit({this.original})
     : name = original?.displayName ?? '',
       weight = original?.estimatedWeightG?.toString() ?? '',
-      percent = ((original?.consumedRatio ?? 1) * 100).toStringAsFixed(2),
+      percent = ((original?.consumedRatio ?? 1) * 100)
+          .toStringAsFixed(2)
+          .replaceFirst(RegExp(r'\.?0+$'), ''),
       notes = original?.notes ?? '',
       amounts = {
         for (final n in original?.baseNutrients ?? <NutrientValue>[])

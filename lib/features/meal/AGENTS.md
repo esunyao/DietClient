@@ -4,6 +4,7 @@
 - [饮食历史](presentation/screens/meal_history_screen.dart)：日期、餐别、关键词筛选与分页。
 - [单餐详情](presentation/screens/meal_detail_screen.dart)：来源、分析状态、已知与未知营养。
 - [原生餐食分量](presentation/screens/native_meal_detail_screen.dart)：精简浮层逐菜编辑、视觉餐盘批量保存；切换与换算回归见 [分量功能测试](../../../test/meal_portion_functional_test.dart)。
+- [分量预览](application/portion_preview.dart)：整份营养到逐菜摄入和本餐合计的换算入口。
 - [真实全屏相册](presentation/screens/native_meal_gallery_screen.dart)：按 imageId 定位、多图翻页、缩放与无栈返回。
 - [修正与手工新建](presentation/screens/meal_correction_screen.dart)：编辑草稿、离开保护及内存保存。
 - [展示组件](presentation/widgets/meal_widgets.dart) / [共享演示状态](../../demo/demo_store.dart) / [展示模型](../../../packages/diet_models/lib/diet_models.dart)

@@ -21,7 +21,7 @@ class SettingsScreen extends ConsumerWidget {
       context,
       title: native ? '恢复默认外观？' : '恢复初始演示？',
       content: native
-          ? '恢复紧凑列表及默认玻璃、透明度和动态效果；餐食、健康资料、授权和登录会话保持不变。'
+          ? '恢复紧凑列表及默认玻璃、透明度和动态效果，餐食分量显示方式恢复为精简浮层；餐食、健康资料、授权和登录会话保持不变。'
           : '本次尚未持久化的演示修改与外观偏好将清除。不会退出真实登录会话。',
       confirmLabel: '恢复',
       filledConfirm: true,
@@ -83,6 +83,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               if (native)
                 MealPortionStyleChoice(
+                  radius: cardRadius,
                   selected: prefs.mealPortionStyle,
                   onSelect: prefs.isBusy ? null : manager.setMealPortionStyle,
                 ),
@@ -373,7 +374,7 @@ class _ResetAppearanceCard extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           native
-              ? '恢复紧凑列表及默认玻璃、透明度和动态效果，不清除餐食、健康资料、授权或会话。'
+              ? '恢复紧凑列表及默认玻璃、透明度和动态效果，餐食分量显示方式恢复为精简浮层。不清除餐食、健康资料、授权或会话。'
               : '清除本次内存里的编辑、计划、授权预览与报告版本，恢复初始样例。',
           style: const TextStyle(
             color: AppColors.muted,

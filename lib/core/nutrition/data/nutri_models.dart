@@ -114,6 +114,10 @@ class PresignedImage {
 
 /// 单项营养素数值模型；仅保留服务端返回指标，不推断缺失项。
 class NutrientValue {
+  NutrientValue.withAmount(NutrientValue source, this.amount)
+    : nutrientCode = source.nutrientCode,
+      nutrientName = source.nutrientName,
+      unit = source.unit;
   NutrientValue.fromJson(NutriJson j)
     : nutrientCode = j['nutrientCode'] as String,
       nutrientName = j['nutrientName'] as String,

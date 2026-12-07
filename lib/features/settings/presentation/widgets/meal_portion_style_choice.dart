@@ -8,58 +8,94 @@ class MealPortionStyleChoice extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelect,
+    required this.radius,
   });
+  final double radius;
   final MealPortionStyle selected;
   final ValueChanged<MealPortionStyle>? onSelect;
 
   @override
   Widget build(BuildContext context) => AppCard(
+    radius: radius,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeading(title: '餐食分量显示方式'),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final style in MealPortionStyle.values)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Semantics(
-                    selected: selected == style,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: selected == style
-                            ? AppColors.greenSoft
-                            : AppColors.surface,
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 4,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final single =
+                constraints.maxWidth < 340 ||
+                MediaQuery.textScalerOf(context).scale(14) >= 21;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final style in MealPortionStyle.values)
+                  SizedBox(
+                    width: single
+                        ? constraints.maxWidth
+                        : (constraints.maxWidth - 12) / 2,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Semantics(
+                        selected: selected == style,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: selected == style
+                                  ? AppColors.primary
+                                  : AppColors.line,
+                              width: selected == style ? 2 : 1,
+                            ),
+                            backgroundColor: selected == style
+                                ? AppColors.greenSoft
+                                : AppColors.surface,
+                            foregroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 4,
+                            ),
+                          ),
+                          onPressed: onSelect == null
+                              ? null
+                              : () => onSelect!(style),
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: 48,
+                                width: 84,
+                                child: CustomPaint(
+                                  painter: _StylePreview(style),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                style == MealPortionStyle.sheet
+                                    ? '精简浮层'
+                                    : '视觉餐盘',
+                              ),
+                              Text(
+                                style == MealPortionStyle.sheet
+                                    ? '逐菜打开微调'
+                                    : '页内批量调整',
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(
+                                height: 18,
+                                child: selected == style
+                                    ? const Icon(Icons.check, size: 18)
+                                    : null,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      onPressed: onSelect == null
-                          ? null
-                          : () => onSelect!(style),
-                      child: Column(
-                        children: [
-                          SizedBox(
-                            height: 48,
-                            width: 84,
-                            child: CustomPaint(painter: _StylePreview(style)),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            style == MealPortionStyle.sheet ? '精简浮层' : '视觉餐盘',
-                          ),
-                        ],
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ],
     ),
