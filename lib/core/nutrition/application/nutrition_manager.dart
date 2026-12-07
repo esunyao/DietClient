@@ -39,6 +39,25 @@ class NutritionManager {
   /// 失效单餐详情查询。
   void refreshMeal(String id) => _ref.invalidate(mealProvider(id));
 
+  Future<Meal?> updateMealPortions(
+    String id,
+    List<MealPortionChange> items, {
+    int? dinersCount,
+  }) async {
+    final epoch = _ref.read(sessionEpochProvider);
+    final saved = await _requireApi().patchMealPortions(
+      id,
+      items,
+      dinersCount: dinersCount,
+    );
+    if (!_ref.mounted || _ref.read(sessionEpochProvider) != epoch) return null;
+    refreshMeal(id);
+    _ref.invalidate(mealsProvider);
+    _ref.invalidate(dailySummaryProvider(saved.localDate));
+    _ref.invalidate(dailyTrendProvider);
+    return saved;
+  }
+
   /// 若单餐详情当前未在加载，则失效查询以供轮询刷新。
   void refreshMealIfIdle(String id) {
     if (!_ref.read(mealProvider(id)).isLoading) {

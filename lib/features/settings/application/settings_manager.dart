@@ -13,6 +13,8 @@ class SettingsManager {
   SettingsManager(this._ref);
 
   final Ref _ref;
+  Future<void> setMealPortionStyle(MealPortionStyle style) =>
+      _ref.read(uiPreferencesProvider.notifier).setMealPortionStyle(style);
 
   /// 更新饮食历史视图布局偏好。
   Future<void> setMealHistoryLayout(MealHistoryLayout layout) =>

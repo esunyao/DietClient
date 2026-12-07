@@ -48,6 +48,28 @@ Future<void> hydrate(ProviderContainer container) async {
 }
 
 void main() {
+  test('旧外观偏好默认精简浮层，餐盘偏好可持久化及复位', () async {
+    final storage = PreferenceStorage()..value = '{"reduceMotion":true}';
+    final container = containerFor(storage);
+    addTearDown(container.dispose);
+    await hydrate(container);
+    expect(
+      container.read(uiPreferencesProvider).mealPortionStyle,
+      MealPortionStyle.sheet,
+    );
+    final controller = container.read(uiPreferencesProvider.notifier);
+    await controller.setMealPortionStyle(MealPortionStyle.plate);
+    await controller.reload();
+    expect(
+      container.read(uiPreferencesProvider).mealPortionStyle,
+      MealPortionStyle.plate,
+    );
+    await controller.reset();
+    expect(
+      container.read(uiPreferencesProvider).mealPortionStyle,
+      MealPortionStyle.sheet,
+    );
+  });
   test(
     'overlapping reload is ignored so it cannot overwrite a later save',
     () async {
@@ -93,6 +115,7 @@ void main() {
       expect((jsonDecode(storage.value!) as Map).keys.toSet(), {
         'glassMode',
         'mealHistoryLayout',
+        'mealPortionStyle',
         'reduceMotion',
         'reduceTransparency',
       });

@@ -135,11 +135,12 @@ class NutriApi {
     String sessionId, {
     required String mealType,
     String? notes,
+    int dinersCount = 1,
   }) async => CaptureSubmission.fromJson(
     await _request(
       '${_capture(sessionId)}/submit',
       method: 'POST',
-      data: {'mealType': mealType, 'notes': notes},
+      data: {'mealType': mealType, 'notes': notes, 'dinersCount': dinersCount},
     ),
   );
   Future<CaptureSubmission> retry(String sessionId) async =>
@@ -162,6 +163,21 @@ class NutriApi {
       );
   Future<Meal> meal(String id) async =>
       Meal.fromJson(await _request('$_base/meals/${_numeric(id)}'));
+
+  Future<Meal> patchMealPortions(
+    String id,
+    List<MealPortionChange> items, {
+    int? dinersCount,
+  }) async => Meal.fromJson(
+    await _request(
+      '$_base/meals/${_numeric(id)}/portions',
+      method: 'PATCH',
+      data: {
+        'dinersCount': ?dinersCount,
+        'items': items.map((v) => v.toJson()).toList(),
+      },
+    ),
+  );
 
   /// 局部更新餐食基础字段；[clearNotes] 为 `true` 时在 [notes] 为 `null` 的情况下显式清空备注。
   Future<Meal> patchMeal(

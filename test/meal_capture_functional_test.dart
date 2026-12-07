@@ -125,6 +125,7 @@ class FakeCaptureApi implements NutriApi {
   @override
   Future<CaptureSubmission> submit(
     String id, {
+    int dinersCount = 1,
     required String mealType,
     String? notes,
   }) async {

@@ -9,6 +9,7 @@ import '../../../../demo/demo_store.dart';
 import '../../application/settings_manager.dart';
 import '../widgets/glass_choice.dart';
 import '../widgets/meal_history_layout_choice.dart';
+import '../widgets/meal_portion_style_choice.dart';
 
 /// 应用外观与显示模式设置页面。
 class SettingsScreen extends ConsumerWidget {
@@ -80,6 +81,11 @@ class SettingsScreen extends ConsumerWidget {
                 locked: prefs.isBusy,
                 onSelect: manager.setMealHistoryLayout,
               ),
+              if (native)
+                MealPortionStyleChoice(
+                  selected: prefs.mealPortionStyle,
+                  onSelect: prefs.isBusy ? null : manager.setMealPortionStyle,
+                ),
               _GlassEffectCard(
                 radius: cardRadius,
                 selectedMode: prefs.glassMode,

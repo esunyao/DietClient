@@ -10,6 +10,8 @@ export 'package:diet_ui/diet_ui.dart' show GlassMode;
 /// 饮食历史列表的展示布局模式。
 enum MealHistoryLayout { compact, photoCard }
 
+enum MealPortionStyle { sheet, plate }
+
 /// 外观偏好选择及其读写状态模型。
 class UiPreferences {
   const UiPreferences({
@@ -20,6 +22,7 @@ class UiPreferences {
     this.reduceMotion = false,
     this.glassMode = GlassMode.standard,
     this.mealHistoryLayout = MealHistoryLayout.compact,
+    this.mealPortionStyle = MealPortionStyle.sheet,
   });
   final bool loading;
   final bool saving;
@@ -28,6 +31,7 @@ class UiPreferences {
   final bool reduceMotion;
   final GlassMode glassMode;
   final MealHistoryLayout mealHistoryLayout;
+  final MealPortionStyle mealPortionStyle;
 
   /// 是否正在读取或保存本机偏好。
   bool get isBusy => loading || saving;
@@ -38,11 +42,13 @@ class UiPreferences {
     bool? reduceMotion,
     GlassMode? glassMode,
     MealHistoryLayout? mealHistoryLayout,
+    MealPortionStyle? mealPortionStyle,
   }) => UiPreferences(
     reduceTransparency: reduceTransparency ?? this.reduceTransparency,
     reduceMotion: reduceMotion ?? this.reduceMotion,
     glassMode: glassMode ?? this.glassMode,
     mealHistoryLayout: mealHistoryLayout ?? this.mealHistoryLayout,
+    mealPortionStyle: mealPortionStyle ?? this.mealPortionStyle,
   );
 }
 
@@ -95,6 +101,7 @@ class UiPreferencesController extends Notifier<UiPreferences> {
   }) => UiPreferences(
     glassMode: value.glassMode,
     mealHistoryLayout: value.mealHistoryLayout,
+    mealPortionStyle: value.mealPortionStyle,
     reduceTransparency: value.reduceTransparency,
     reduceMotion: value.reduceMotion,
     loading: loading,
@@ -117,6 +124,9 @@ class UiPreferencesController extends Notifier<UiPreferences> {
           final json = jsonDecode(raw);
           if (json is Map) {
             prefs = UiPreferences(
+              mealPortionStyle: json['mealPortionStyle'] == 'plate'
+                  ? MealPortionStyle.plate
+                  : MealPortionStyle.sheet,
               glassMode:
                   GlassMode.values
                       .where((m) => m.name == json['glassMode'])
@@ -161,6 +171,7 @@ class UiPreferencesController extends Notifier<UiPreferences> {
             jsonEncode({
               'glassMode': next.glassMode.name,
               'mealHistoryLayout': next.mealHistoryLayout.name,
+              'mealPortionStyle': next.mealPortionStyle.name,
               'reduceTransparency': next.reduceTransparency,
               'reduceMotion': next.reduceMotion,
             }),
@@ -182,6 +193,8 @@ class UiPreferencesController extends Notifier<UiPreferences> {
   Future<void> setMealHistoryLayout(MealHistoryLayout value) =>
       _save(state.copyWith(mealHistoryLayout: value));
   Future<void> reset() => _save(const UiPreferences());
+  Future<void> setMealPortionStyle(MealPortionStyle style) =>
+      _save(state.copyWith(mealPortionStyle: style));
 }
 
 final uiPreferencesProvider =

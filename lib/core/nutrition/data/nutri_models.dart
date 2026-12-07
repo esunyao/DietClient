@@ -135,6 +135,16 @@ class MealItem {
   MealItem.fromJson(NutriJson j)
     : itemId = _id(j['itemId']),
       sequenceNo = j['sequenceNo'] as int,
+      leftoverWeightG = _number(j['leftoverWeightG']),
+      aiConsumedRatio = _number(j['aiConsumedRatio']),
+      consumedRatio = _number(j['consumedRatio']) ?? 1,
+      consumedWeightG = _number(j['consumedWeightG']),
+      ratioSource = j['ratioSource'] as String? ?? 'default_full',
+      isSoloPortion = j['isSoloPortion'] == true,
+      baseNutrients = _list(
+        j['baseNutrients'] ?? j['nutrients'],
+        NutrientValue.fromJson,
+      ),
       displayName = j['displayName'] as String,
       estimatedWeightG = _number(j['estimatedWeightG']),
       confidence = _number(j['confidence']),
@@ -144,6 +154,11 @@ class MealItem {
       nutrients = _list(j['nutrients'], NutrientValue.fromJson);
   final String itemId, displayName, dataSource;
   final int sequenceNo;
+  final double? leftoverWeightG, aiConsumedRatio, consumedWeightG;
+  final double consumedRatio;
+  final String ratioSource;
+  final bool isSoloPortion;
+  final List<NutrientValue> baseNutrients;
   final double? estimatedWeightG, confidence;
   final bool userCorrected;
   final String? notes;
@@ -169,12 +184,18 @@ class MealHistoryItem {
 class Meal extends MealHistoryItem {
   Meal.fromJson(super.j)
     : captureSessionId = j['captureSessionId'] as String,
+      dinersCount = j['dinersCount'] as int? ?? 1,
+      portionBasis = j['portionBasis'] as String? ?? 'before_only',
+      reasonCode = (j['analysisReport'] as Map?)?['reasonCode'] as String?,
       timezone = j['timezone'] as String,
       items = _list(j['items'], MealItem.fromJson),
       createdAt = DateTime.parse(j['createdAt'] as String),
       updatedAt = DateTime.parse(j['updatedAt'] as String),
       super.fromJson();
   final String captureSessionId, timezone;
+  final int dinersCount;
+  final String portionBasis;
+  final String? reasonCode;
   final List<MealItem> items;
   final DateTime createdAt, updatedAt;
 }
@@ -242,24 +263,43 @@ class MealCorrectionItem {
     this.itemId,
     required this.displayName,
     this.estimatedWeightG,
+    this.consumedRatio = 1,
+    this.isSoloPortion = false,
     this.notes,
     required this.nutrients,
   });
   final String? itemId;
   final String displayName;
   final double? estimatedWeightG;
+  final double consumedRatio;
+  final bool isSoloPortion;
   final String? notes;
   final List<MealNutrientInput> nutrients;
   NutriJson toJson() => {
     'itemId': itemId,
     'displayName': displayName,
     'estimatedWeightG': estimatedWeightG,
+    'consumedRatio': consumedRatio,
+    'isSoloPortion': isSoloPortion,
     'notes': notes,
     'nutrients': nutrients.map((v) => v.toJson()).toList(),
   };
 }
 
 /// 完整餐食修正输入载荷；序列化时将用餐时间转为 UTC 并保留时区标识。
+class MealPortionChange {
+  const MealPortionChange(this.itemId, this.ratio, this.solo);
+  final String itemId;
+  final double ratio;
+  final bool solo;
+  NutriJson toJson() {
+    if (!ratio.isFinite || ratio < 0 || ratio > 3) {
+      throw const FormatException('食用比例须在 0% 至 300% 之间');
+    }
+    return {'itemId': itemId, 'consumedRatio': ratio, 'isSoloPortion': solo};
+  }
+}
+
 class MealCorrection {
   const MealCorrection({
     required this.mealType,
