@@ -8,11 +8,13 @@ import '../../../../core/nutrition/application/nutrition_providers.dart';
 import '../../../../core/presentation/app_routes.dart';
 import '../../../../core/presentation/navigation_manager.dart';
 import '../../../../core/presentation/ui_preferences.dart';
+import '../../../../core/presentation/unsaved_form.dart';
 import '../../../../core/session/session_controller.dart';
 import '../widgets/meal_photo_widgets.dart';
 import '../widgets/native_meal_widgets.dart';
 import '../widgets/meal_portion_summary_card.dart';
 import '../widgets/portion_sheet_panel.dart';
+import '../widgets/portion_plate_card.dart';
 
 /// 原生真实餐食详情页面，负责展示详情、触发重试分析、确认删除和跳转修正页。
 class NativeMealDetailScreen extends ConsumerStatefulWidget {
@@ -27,6 +29,52 @@ class NativeMealDetailScreen extends ConsumerStatefulWidget {
 class _DetailState extends ConsumerState<NativeMealDetailScreen> {
   bool _busy = false;
   String? _error;
+  final _draft = <String, MealPortionChange>{};
+  final _invalid = <String>{};
+  int? _draftDiners;
+  bool get _dirty =>
+      _draft.isNotEmpty || _invalid.isNotEmpty || _draftDiners != null;
+  void _clearDraft() {
+    _draft.clear();
+    _invalid.clear();
+    _draftDiners = null;
+  }
+
+  String _summary(Meal meal) {
+    double? consumed;
+    final ratios = <double>[];
+    for (final item in meal.items) {
+      final r = _portion(item).ratio;
+      ratios.add(r);
+      final base = nutrientAmount(item.baseNutrients, 'ENERGY_KCAL');
+      if (base != null) consumed = (consumed ?? 0) + base * r;
+    }
+    ratios.sort();
+    String pct(double r) => '${formatNutrientAmount(r * 100)}%';
+    final range = ratios.first == ratios.last
+        ? pct(ratios.first)
+        : '${pct(ratios.first)}–${pct(ratios.last)}';
+    return '${meal.items.length} 道菜 · $range · 实吃 ${formatNutrientAmount(consumed)} kcal';
+  }
+
+  MealPortionChange _portion(MealItem item) =>
+      _draft[item.itemId] ??
+      MealPortionChange(item.itemId, item.consumedRatio, item.isSoloPortion);
+  @override
+  void didUpdateWidget(NativeMealDetailScreen old) {
+    super.didUpdateWidget(old);
+    if (old.mealId != widget.mealId) _clearDraft();
+  }
+
+  Future<void> _saveBatch(Meal meal) async {
+    if (_invalid.isNotEmpty) return;
+    final saved = await _save(
+      meal,
+      _draft.values.toList(),
+      diners: _draftDiners,
+    );
+    if (saved && mounted) setState(_clearDraft);
+  }
 
   Future<bool> _save(
     Meal meal,
@@ -77,7 +125,7 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
   }
 
   Future<void> _diners(Meal meal, int n) async {
-    if (n == meal.dinersCount) return;
+    if (n == (_draftDiners ?? meal.dinersCount)) return;
     final epoch = ref.read(sessionEpochProvider);
     final ok = await showAppConfirmDialog(
       context,
@@ -86,15 +134,27 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
       confirmLabel: '调整',
     );
     if (!mounted || !ok || ref.read(sessionEpochProvider) != epoch) return;
-    await _save(meal, [
+    final changes = [
       for (final item in meal.items)
-        if (!item.isSoloPortion)
+        if (!_portion(item).solo)
           MealPortionChange(
             item.itemId,
             n == 1 ? item.aiConsumedRatio ?? 1 : (10000 / n).round() / 10000,
             false,
           ),
-    ], diners: n);
+    ];
+    if (ref.read(uiPreferencesProvider).mealPortionStyle ==
+        MealPortionStyle.plate) {
+      setState(() {
+        _draftDiners = n;
+        for (final c in changes) {
+          _draft[c.itemId] = c;
+          _invalid.remove(c.itemId);
+        }
+      });
+    } else {
+      await _save(meal, changes, diners: n);
+    }
   }
 
   Future<void> _retry(Meal meal) async {
@@ -160,91 +220,129 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
     final nutrition = ref.read(nutritionManagerProvider);
     final navigation = ref.read(navigationManagerProvider);
 
-    return AppPage(
-      demoLabel: null,
-      title: '餐食详情',
-      showBack: true,
-      footer: meal == null
-          ? null
-          : AppButton(
-              label: '核对并修正',
-              icon: Icons.edit,
-              onPressed: _busy
-                  ? null
-                  : () => navigation.openMealCorrection(context, meal.mealId),
+    final plate =
+        ref.watch(uiPreferencesProvider).mealPortionStyle ==
+        MealPortionStyle.plate;
+    ref.listen(sessionEpochProvider, (_, _) => setState(_clearDraft));
+    return UnsavedForm(
+      dirty: _dirty,
+      busy: _busy,
+      fallbackLocation: AppRoutes.mealHistory,
+      child: AppPage(
+        demoLabel: null,
+        title: '餐食详情',
+        showBack: true,
+        footer: meal == null
+            ? null
+            : _dirty
+            ? AppButton(
+                label: '保存分量调整',
+                icon: Icons.check,
+                onPressed: _busy || _invalid.isNotEmpty
+                    ? null
+                    : () => _saveBatch(meal),
+              )
+            : AppButton(
+                label: '核对并修正',
+                icon: Icons.edit,
+                onPressed: _busy
+                    ? null
+                    : () => navigation.openMealCorrection(context, meal.mealId),
+              ),
+        children: [
+          if (result.isLoading && meal == null)
+            const Center(child: CircularProgressIndicator()),
+          if (result.hasError)
+            NutritionError(
+              error:
+                  result.error is ApiFailure &&
+                      (result.error as ApiFailure).status == 404
+                  ? '这条记录不存在或已删除'
+                  : result.error!,
+              retry: () => nutrition.refreshMeal(widget.mealId),
             ),
-      children: [
-        if (result.isLoading && meal == null)
-          const Center(child: CircularProgressIndicator()),
-        if (result.hasError)
-          NutritionError(
-            error:
-                result.error is ApiFailure &&
-                    (result.error as ApiFailure).status == 404
-                ? '这条记录不存在或已删除'
-                : result.error!,
-            retry: () => nutrition.refreshMeal(widget.mealId),
-          ),
-        if (_error != null) InfoBanner(text: _error!),
-        // 待分析记录交给共享轮询组件；刷新期间保留已有记录继续展示。
-        if (meal != null)
-          NutritionPolling(
-            refreshKey: widget.mealId,
-            onRefresh: () => nutrition.refreshMealIfIdle(widget.mealId),
-            pending: analysisPending(meal.analysisStatus),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _MealHeaderCard(meal: meal),
-                if (meal.items.isNotEmpty)
-                  MealPortionSummaryCard(
-                    diners: meal.dinersCount,
-                    onChanged: _busy ? null : (n) => _diners(meal, n),
-                    summary:
-                        '${meal.items.length} 道菜 · 实吃 ${formatNutrientAmount(nutrientAmount(meal.nutrients, "ENERGY_KCAL"))} kcal',
-                  ),
-                if (meal.analysisStatus == 'failed' &&
-                    meal.reasonCode == 'MISSING_BEFORE_MEAL_IMAGE')
-                  const Card(
-                    color: AppColors.redSoft,
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        '缺少餐前照片。请拍摄开餐前的整份菜品，重新记录这一餐。',
-                        style: TextStyle(color: AppColors.red),
+          if (_error != null) InfoBanner(text: _error!),
+          // 待分析记录交给共享轮询组件；刷新期间保留已有记录继续展示。
+          if (meal != null)
+            NutritionPolling(
+              refreshKey: widget.mealId,
+              onRefresh: () => nutrition.refreshMealIfIdle(widget.mealId),
+              pending: analysisPending(meal.analysisStatus),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _MealHeaderCard(meal: meal),
+                  if (meal.items.isNotEmpty)
+                    MealPortionSummaryCard(
+                      diners: _draftDiners ?? meal.dinersCount,
+                      onChanged: _busy ? null : (n) => _diners(meal, n),
+                      summary: _summary(meal),
+                    ),
+                  if (meal.analysisStatus == 'failed' &&
+                      meal.reasonCode == 'MISSING_BEFORE_MEAL_IMAGE')
+                    const Card(
+                      color: AppColors.redSoft,
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          '缺少餐前照片。请拍摄开餐前的整份菜品，重新记录这一餐。',
+                          style: TextStyle(color: AppColors.red),
+                        ),
                       ),
                     ),
-                  ),
-                const SizedBox(height: 16),
-                // 照片区域与营养分析状态解耦，由照片条内部独立处理加载与重试。
-                MealPhotoStrip(mealId: meal.mealId),
-                const SizedBox(height: 16),
-                _MealNutrientSummaryCard(nutrients: meal.nutrients),
-                const SizedBox(height: 16),
-                const SectionHeading(title: '菜品与份量'),
-                for (var i = 0; i < meal.items.length; i++)
-                  _MealItemCard(
-                    item: meal.items[i],
-                    diners: meal.dinersCount,
-                    onTap: _busy ? null : () => _sheet(meal, i),
-                  ),
-                if (meal.analysisStatus == 'failed' &&
-                    meal.reasonCode != 'MISSING_BEFORE_MEAL_IMAGE')
+                  const SizedBox(height: 16),
+                  // 照片区域与营养分析状态解耦，由照片条内部独立处理加载与重试。
+                  MealPhotoStrip(mealId: meal.mealId),
+                  const SizedBox(height: 16),
+                  _MealNutrientSummaryCard(nutrients: meal.nutrients),
+                  const SizedBox(height: 16),
+                  const SectionHeading(title: '菜品与份量'),
+                  for (var i = 0; i < meal.items.length; i++)
+                    if (plate)
+                      PortionPlateCard(
+                        key: ValueKey(meal.items[i].itemId),
+                        item: meal.items[i],
+                        change: _portion(meal.items[i]),
+                        enabled: !_busy,
+                        onChange: (v) => setState(() {
+                          final item = meal.items[i];
+                          if (v == null) {
+                            _invalid.add(item.itemId);
+                            return;
+                          }
+                          _invalid.remove(item.itemId);
+                          if (v.ratio == item.consumedRatio &&
+                              v.solo == item.isSoloPortion) {
+                            _draft.remove(item.itemId);
+                          } else {
+                            _draft[item.itemId] = v;
+                          }
+                        }),
+                      )
+                    else
+                      _MealItemCard(
+                        item: meal.items[i],
+                        diners: meal.dinersCount,
+                        onTap: _busy ? null : () => _sheet(meal, i),
+                      ),
+                  if (meal.analysisStatus == 'failed' &&
+                      meal.reasonCode != 'MISSING_BEFORE_MEAL_IMAGE')
+                    TextButton(
+                      onPressed: _busy ? null : () => _retry(meal),
+                      child: Text(_busy ? '正在重试…' : '重新分析（重新核验 AI 同意）'),
+                    ),
                   TextButton(
-                    onPressed: _busy ? null : () => _retry(meal),
-                    child: Text(_busy ? '正在重试…' : '重新分析（重新核验 AI 同意）'),
+                    onPressed: _busy ? null : () => _delete(meal),
+                    child: const Text(
+                      '删除记录',
+                      style: TextStyle(color: AppColors.red),
+                    ),
                   ),
-                TextButton(
-                  onPressed: _busy ? null : () => _delete(meal),
-                  child: const Text(
-                    '删除记录',
-                    style: TextStyle(color: AppColors.red),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

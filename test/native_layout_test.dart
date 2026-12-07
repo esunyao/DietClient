@@ -317,7 +317,7 @@ void main() {
         const NativeMealCorrectionScreen(mealId: _mealId),
         api,
       );
-      final weight = find.widgetWithText(TextFormField, '实际食用量 (g)，未知可留空');
+      final weight = find.widgetWithText(TextFormField, '整份可食重量 (g)，未知可留空');
       await _reveal(tester, weight);
       await tester.enterText(weight, '120');
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);

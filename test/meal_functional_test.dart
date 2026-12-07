@@ -239,7 +239,7 @@ void main() {
       const MealCorrectionScreen(mealId: '9007199254740993'),
       api,
     );
-    final weight = find.widgetWithText(TextFormField, '实际食用量 (g)，未知可留空');
+    final weight = find.widgetWithText(TextFormField, '整份可食重量 (g)，未知可留空');
     await tester.ensureVisible(weight);
     await tester.enterText(weight, '120');
     await tester.tap(find.text('保存修正'));

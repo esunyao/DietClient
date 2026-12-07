@@ -44,11 +44,10 @@ class MealPortionStyleChoice extends StatelessWidget {
                           : () => onSelect!(style),
                       child: Column(
                         children: [
-                          Icon(
-                            style == MealPortionStyle.sheet
-                                ? Icons.tune
-                                : Icons.pie_chart_outline,
-                            size: 32,
+                          SizedBox(
+                            height: 48,
+                            width: 84,
+                            child: CustomPaint(painter: _StylePreview(style)),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -65,4 +64,51 @@ class MealPortionStyleChoice extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _StylePreview extends CustomPainter {
+  const _StylePreview(this.style);
+  final MealPortionStyle style;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final brush = Paint();
+    void bar(double x, double y, double w, double h, Color color) =>
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, y, w, h),
+            Radius.circular(h / 2),
+          ),
+          brush..color = color,
+        );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(6)),
+      brush..color = AppColors.surfaceMuted,
+    );
+    if (style == MealPortionStyle.sheet) {
+      bar(8, 8, 30, 3, AppColors.muted);
+      bar(52, 6, 24, 8, AppColors.greenSoft);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(4, 20, 76, 25),
+          const Radius.circular(5),
+        ),
+        brush..color = AppColors.surface,
+      );
+      bar(12, 30, 60, 3, AppColors.line);
+      bar(12, 30, 36, 3, AppColors.primary);
+      canvas.drawCircle(const Offset(48, 31.5), 4, brush);
+    } else {
+      const plate = Rect.fromLTWH(10, 5, 26, 26);
+      canvas.drawOval(plate, brush..color = AppColors.line);
+      canvas.drawArc(plate, -1.57, 3.9, true, brush..color = AppColors.primary);
+      bar(43, 11, 28, 3, AppColors.muted);
+      bar(43, 18, 20, 3, AppColors.primary);
+      for (var i = 0; i < 4; i++) {
+        bar(8 + i * 17, 35, 13, 6, i == 1 ? AppColors.primary : AppColors.line);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StylePreview oldDelegate) => oldDelegate.style != style;
 }

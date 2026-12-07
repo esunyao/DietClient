@@ -5,15 +5,24 @@ class MealItemEdit {
   MealItemEdit({this.original})
     : name = original?.displayName ?? '',
       weight = original?.estimatedWeightG?.toString() ?? '',
+      percent = ((original?.consumedRatio ?? 1) * 100).toStringAsFixed(2),
       notes = original?.notes ?? '',
       amounts = {
-        for (final n in original?.nutrients ?? <NutrientValue>[])
+        for (final n in original?.baseNutrients ?? <NutrientValue>[])
           n.nutrientCode: n.amount.toString(),
       };
 
   final MealItem? original;
   String name;
   String weight;
+  String percent;
+  double? get ratio {
+    final value = double.tryParse(percent);
+    return value != null && value.isFinite && value >= 0 && value <= 300
+        ? value / 100
+        : null;
+  }
+
   String notes;
   final Map<String, String> amounts;
 
@@ -41,6 +50,9 @@ class MealItemEdit {
       throw const FormatException('每道菜至少填写一条营养值，最多 100 条');
     }
     return MealCorrectionItem(
+      consumedRatio:
+          ratio ?? (throw const FormatException('食用比例须在 0% 至 300% 之间')),
+      isSoloPortion: original?.isSoloPortion ?? false,
       itemId: original?.itemId,
       displayName: name.trim(),
       estimatedWeightG: grams,

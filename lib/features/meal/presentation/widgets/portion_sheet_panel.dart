@@ -211,11 +211,14 @@ class _PortionSheetState extends State<PortionSheetPanel> {
                     change(ratio, current.solo, write: false);
                   },
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('我独享此菜'),
-                  value: current.solo,
-                  onChanged: (v) => change(v ? 1 : r, v),
+                Material(
+                  type: MaterialType.transparency,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('我独享此菜'),
+                    value: current.solo,
+                    onChanged: (v) => change(v ? 1 : r, v),
+                  ),
                 ),
                 FilledButton(
                   onPressed: error == null

@@ -38,6 +38,7 @@ Map<String, dynamic> imageJson(String id) => {
 
 class FakeCaptureApi implements NutriApi {
   final calls = <String>[];
+  final submittedDiners = <int>[];
   final keys = <String>[];
   final confirmed = <Map<String, dynamic>>[];
   bool createFails = false, confirmFails = false, putFails = false;
@@ -130,6 +131,7 @@ class FakeCaptureApi implements NutriApi {
     String? notes,
   }) async {
     calls.add('submit');
+    submittedDiners.add(dinersCount);
     return CaptureSubmission.fromJson({
       'captureSession': sessionJson(status: 'submitted', images: confirmed),
       'meal': {
@@ -398,7 +400,8 @@ void main() {
         isEmpty,
       );
       version = '1.0';
-      final result = await controller.submit(mealType: 'lunch');
+      final result = await controller.submit(mealType: 'lunch', dinersCount: 4);
+      expect(api.submittedDiners, [4]);
       expect(result!.meal.analysisStatus, 'queued');
       expect(result.meal.mealId, '9223372036854775807');
       expect(consentReads, 3);

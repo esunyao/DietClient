@@ -311,7 +311,7 @@ class _MealItemEditCard extends StatelessWidget {
           TextFormField(
             initialValue: item.weight,
             enabled: !busy,
-            decoration: const InputDecoration(labelText: '实际食用量 (g)，未知可留空'),
+            decoration: const InputDecoration(labelText: '整份可食重量 (g)，未知可留空'),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (v) {
               item.weight = v;
@@ -319,13 +319,27 @@ class _MealItemEditCard extends StatelessWidget {
             },
           ),
           const SizedBox(height: 12),
-          const Text('逐菜核对营养。修改重量不会自动推算营养；空白表示未知。', style: AppTypography.small),
+          TextFormField(
+            initialValue: item.percent,
+            enabled: !busy,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: '当前食用比例 (%)',
+              errorText: item.ratio == null ? '范围 0% 至 300%' : null,
+            ),
+            onChanged: (v) {
+              item.percent = v;
+              onChanged();
+            },
+          ),
+          const SectionHeading(title: '整份基准营养（×1.0）'),
           for (final code in codes)
             TextFormField(
               key: ValueKey((item, code)),
               initialValue: item.amounts[code],
               enabled: !busy,
               decoration: InputDecoration(
+                helperText: _preview(item, code),
                 labelText:
                     kEditableNutrientLabels[code] ??
                     '${item.original?.nutrients.where((n) => n.nutrientCode == code).firstOrNull?.nutrientName ?? code} ($code)',
@@ -355,5 +369,12 @@ class _MealItemEditCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String? _preview(MealItemEdit item, String code) {
+    final base = double.tryParse(item.amounts[code] ?? ''), r = item.ratio;
+    return base == null || r == null
+        ? null
+        : '实际摄入 ${formatNutrientAmount(base * r)} ${item.original?.baseNutrients.where((v) => v.nutrientCode == code).firstOrNull?.unit ?? ''}';
   }
 }

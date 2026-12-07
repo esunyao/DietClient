@@ -188,6 +188,7 @@ void main() {
     );
     final container = await _pump(tester, '/meals/9007199254740993', adapter);
     await tester.ensureVisible(find.text('删除记录'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('删除记录'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);
@@ -353,6 +354,7 @@ void main() {
       final container = await _pump(tester, '/meals/9007199254740993', adapter);
       final delete = find.text('删除记录');
       await tester.ensureVisible(delete);
+      await tester.pumpAndSettle();
       await tester.tap(delete);
       await tester.pumpAndSettle();
       await tester.tap(find.text('删除').last);
