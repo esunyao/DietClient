@@ -408,6 +408,7 @@ class CaptureController extends Notifier<CaptureFlowState> {
   /// 校验全部图片并实时复核 AI 授权后，提交采集会话或触发重新分析。
   Future<CaptureSubmission?> submit({
     required String mealType,
+    int dinersCount = 1,
     String? notes,
     bool retry = false,
   }) => _run((epoch) async {
@@ -423,6 +424,7 @@ class CaptureController extends Notifier<CaptureFlowState> {
         : await _api.submit(
             session.captureSessionId,
             mealType: mealType,
+            dinersCount: dinersCount,
             notes: notes,
           );
     if (!_current(epoch)) return null;

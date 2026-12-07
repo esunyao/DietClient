@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/nutrition/application/nutrition_providers.dart';
 import '../../../../core/presentation/app_routes.dart';
+import '../../../../core/presentation/diners_choice.dart';
 import '../../../../core/presentation/navigation_manager.dart';
 import '../../../../core/presentation/unsaved_form.dart';
 import '../../../../core/privacy/ai_consent.dart';
@@ -25,6 +26,7 @@ class _NativeRecognitionScreenState
     extends ConsumerState<NativeRecognitionScreen> {
   final _notes = TextEditingController();
   int _type = 1;
+  int _diners = 1;
 
   @override
   void dispose() {
@@ -39,6 +41,7 @@ class _NativeRecognitionScreenState
         .read(captureFlowProvider.notifier)
         .submit(
           mealType: kMealTypeKeys[_type],
+          dinersCount: _diners,
           notes: notesText.isEmpty ? null : notesText,
           retry: retry,
         );
@@ -79,7 +82,7 @@ class _NativeRecognitionScreenState
       return;
     }
     final epoch = ref.read(sessionEpochProvider);
-    if (previous.pending.isNotEmpty || _notes.text.isNotEmpty) {
+    if (previous.pending.isNotEmpty || _notes.text.isNotEmpty || _diners != 1) {
       final proceed = await showAppConfirmDialog(
         context,
         title: '切换到这份草稿？',
@@ -106,6 +109,13 @@ class _NativeRecognitionScreenState
       setState(() => _type = 1);
     });
     final flow = ref.watch(captureFlowProvider);
+    ref.listen(captureFlowProvider.select((s) => s.session?.captureSessionId), (
+      previous,
+      next,
+    ) {
+      if (previous != next && _diners != 1) setState(() => _diners = 1);
+    });
+    ref.listen(sessionEpochProvider, (_, _) => setState(() => _diners = 1));
     final controller = ref.read(captureFlowProvider.notifier);
     final policy = ref.watch(capturePolicyProvider);
     final drafts = ref.watch(draftsProvider);
@@ -115,7 +125,7 @@ class _NativeRecognitionScreenState
     final session = flow.session;
 
     return UnsavedForm(
-      dirty: flow.isDirtyFor(_notes.text),
+      dirty: flow.isDirtyFor(_notes.text) || (flow.isEditable && _diners != 1),
       busy: flow.busy,
       child: AppPage(
         title: '记录这一餐',
@@ -163,6 +173,11 @@ class _NativeRecognitionScreenState
               onChanged: (index) {
                 if (!flow.busy) setState(() => _type = index);
               },
+            ),
+            const SectionHeading(title: '共餐人数（选填）'),
+            DinersChoice(
+              count: _diners,
+              onChanged: flow.busy ? null : (n) => setState(() => _diners = n),
             ),
             TextField(
               controller: _notes,

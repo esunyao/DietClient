@@ -7,9 +7,12 @@ import '../../../../core/nutrition/application/analysis_polling.dart';
 import '../../../../core/nutrition/application/nutrition_providers.dart';
 import '../../../../core/presentation/app_routes.dart';
 import '../../../../core/presentation/navigation_manager.dart';
+import '../../../../core/presentation/ui_preferences.dart';
 import '../../../../core/session/session_controller.dart';
 import '../widgets/meal_photo_widgets.dart';
 import '../widgets/native_meal_widgets.dart';
+import '../widgets/meal_portion_summary_card.dart';
+import '../widgets/portion_sheet_panel.dart';
 
 /// 原生真实餐食详情页面，负责展示详情、触发重试分析、确认删除和跳转修正页。
 class NativeMealDetailScreen extends ConsumerStatefulWidget {
@@ -24,6 +27,75 @@ class NativeMealDetailScreen extends ConsumerStatefulWidget {
 class _DetailState extends ConsumerState<NativeMealDetailScreen> {
   bool _busy = false;
   String? _error;
+
+  Future<bool> _save(
+    Meal meal,
+    List<MealPortionChange> changes, {
+    int? diners,
+  }) async {
+    if (_busy) return false;
+    final epoch = ref.read(sessionEpochProvider);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final saved = await ref
+          .read(nutritionManagerProvider)
+          .updateMealPortions(meal.mealId, changes, dinersCount: diners);
+      return saved != null;
+    } catch (e) {
+      if (mounted && ref.read(sessionEpochProvider) == epoch) {
+        setState(() => _error = '$e');
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sheet(Meal meal, int index) async {
+    final epoch = ref.read(sessionEpochProvider);
+    final changes = await showModalBottomSheet<List<MealPortionChange>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      builder: (_) => PortionSheetPanel(
+        meal: meal,
+        initial: index,
+        prefs: ref.read(uiPreferencesProvider),
+      ),
+    );
+    if (!mounted ||
+        ref.read(sessionEpochProvider) != epoch ||
+        changes == null ||
+        changes.isEmpty) {
+      return;
+    }
+    await _save(meal, changes);
+  }
+
+  Future<void> _diners(Meal meal, int n) async {
+    if (n == meal.dinersCount) return;
+    final epoch = ref.read(sessionEpochProvider);
+    final ok = await showAppConfirmDialog(
+      context,
+      title: '调整为 $n 人共餐？',
+      content: '按人数重置共享菜比例，独享菜保持不变。',
+      confirmLabel: '调整',
+    );
+    if (!mounted || !ok || ref.read(sessionEpochProvider) != epoch) return;
+    await _save(meal, [
+      for (final item in meal.items)
+        if (!item.isSoloPortion)
+          MealPortionChange(
+            item.itemId,
+            n == 1 ? item.aiConsumedRatio ?? 1 : (10000 / n).round() / 10000,
+            false,
+          ),
+    ], diners: n);
+  }
 
   Future<void> _retry(Meal meal) async {
     if (_busy) return;
@@ -124,6 +196,25 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _MealHeaderCard(meal: meal),
+                if (meal.items.isNotEmpty)
+                  MealPortionSummaryCard(
+                    diners: meal.dinersCount,
+                    onChanged: _busy ? null : (n) => _diners(meal, n),
+                    summary:
+                        '${meal.items.length} 道菜 · 实吃 ${formatNutrientAmount(nutrientAmount(meal.nutrients, "ENERGY_KCAL"))} kcal',
+                  ),
+                if (meal.analysisStatus == 'failed' &&
+                    meal.reasonCode == 'MISSING_BEFORE_MEAL_IMAGE')
+                  const Card(
+                    color: AppColors.redSoft,
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        '缺少餐前照片。请拍摄开餐前的整份菜品，重新记录这一餐。',
+                        style: TextStyle(color: AppColors.red),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 // 照片区域与营养分析状态解耦，由照片条内部独立处理加载与重试。
                 MealPhotoStrip(mealId: meal.mealId),
@@ -131,8 +222,14 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                 _MealNutrientSummaryCard(nutrients: meal.nutrients),
                 const SizedBox(height: 16),
                 const SectionHeading(title: '菜品与份量'),
-                for (final item in meal.items) _MealItemCard(item: item),
-                if (meal.analysisStatus == 'failed')
+                for (var i = 0; i < meal.items.length; i++)
+                  _MealItemCard(
+                    item: meal.items[i],
+                    diners: meal.dinersCount,
+                    onTap: _busy ? null : () => _sheet(meal, i),
+                  ),
+                if (meal.analysisStatus == 'failed' &&
+                    meal.reasonCode != 'MISSING_BEFORE_MEAL_IMAGE')
                   TextButton(
                     onPressed: _busy ? null : () => _retry(meal),
                     child: Text(_busy ? '正在重试…' : '重新分析（重新核验 AI 同意）'),
@@ -195,7 +292,13 @@ class _MealNutrientSummaryCard extends StatelessWidget {
 }
 
 class _MealItemCard extends StatelessWidget {
-  const _MealItemCard({required this.item});
+  const _MealItemCard({
+    required this.item,
+    required this.diners,
+    required this.onTap,
+  });
+  final int diners;
+  final VoidCallback? onTap;
 
   final MealItem item;
 
@@ -215,6 +318,22 @@ class _MealItemCard extends StatelessWidget {
             '${item.userCorrected ? ' · 已人工修正' : ''}',
           ),
           NativeNutrients(values: item.nutrients),
+          ActionChip(
+            onPressed: onTap,
+            backgroundColor: AppColors.greenSoft,
+            avatar: const Icon(Icons.expand_more, size: 18),
+            label: Text(
+              '${formatNutrientAmount(item.consumedRatio * 100)}% · ${switch (item.ratioSource) {
+                'diners_default' => '$diners 人默认',
+                'ai_before_after' => 'AI 估残',
+                'user_adjusted' => '已手调',
+                _ => '整份',
+              }}',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
           if (item.notes != null) Text(item.notes!),
         ],
       ),
