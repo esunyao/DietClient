@@ -383,14 +383,49 @@ class _PhotoThumbnailTile extends ConsumerWidget {
     width: 144,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: MealPhotoImage(
-        mealId: mealId,
-        photo: photo,
-        decodeWidth: 432,
-        onTap: () => ref
-            .read(navigationManagerProvider)
-            .openMealPhotos(context, mealId, imageId: photo.imageId),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MealPhotoImage(
+            mealId: mealId,
+            photo: photo,
+            decodeWidth: 432,
+            onTap: () => ref
+                .read(navigationManagerProvider)
+                .openMealPhotos(context, mealId, imageId: photo.imageId),
+          ),
+          Positioned(
+            top: 4,
+            left: 4,
+            child: IgnorePointer(child: MealStageBadge(stage: photo.stage)),
+          ),
+        ],
       ),
     ),
   );
+}
+
+class MealStageBadge extends StatelessWidget {
+  const MealStageBadge({super.key, required this.stage});
+  final String? stage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stage != 'before_meal' && stage != 'after_meal')
+      return const SizedBox.shrink();
+    final before = stage == 'before_meal';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: before ? const Color(0xff17664f) : const Color(0xff825516),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          before ? '餐前' : '餐后',
+          style: const TextStyle(color: Colors.white, fontSize: 12),
+        ),
+      ),
+    );
+  }
 }

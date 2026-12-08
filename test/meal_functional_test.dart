@@ -133,6 +133,56 @@ Future<void> _pump(
 }
 
 void main() {
+  test('补图复用原餐路径与字符串 ID，重新分析接受 202', () async {
+    const id = '9007199254740993';
+    final adapter = _Adapter((r) {
+      if (r.path.endsWith('/presign')) {
+        return _response({
+          'imageId': id,
+          'uploadUrl': 'https://upload.test/i',
+          'objectKey': 'test/i',
+          'requiredHeaders': {'Content-Type': 'image/png'},
+          'expiresInSeconds': 60,
+        });
+      }
+      if (r.path.endsWith('/confirm')) {
+        return _response({
+          'imageId': id,
+          'objectKey': 'test/i',
+          'slotNo': 2,
+          'contentType': 'image/png',
+          'contentLength': 3,
+          'createdAt': '2026-01-01T00:00:00Z',
+          'status': 'confirmed',
+          'uploadRound': 2,
+          'aiDetectedStage': null,
+        });
+      }
+      return _response({
+        ...mealJson(),
+        'portionRefinementStatus': 'queued',
+      }, status: 202);
+    });
+    final api = _api(adapter);
+    final cancel = CancelToken();
+    final signed = await api.presignMealImage(
+      id,
+      'meal.png',
+      'image/png',
+      3,
+      cancel,
+    );
+    final image = await api.confirmMealImage(id, signed.imageId, cancel);
+    expect(image.uploadRound, 2);
+    expect(image.aiDetectedStage, isNull);
+    expect((await api.reanalyzeMeal(id, cancel)).refining, isTrue);
+    expect(adapter.requests.map((r) => r.uri.path), [
+      '/v1/nutri/meals/$id/images/presign',
+      '/v1/nutri/meals/$id/images/$id/confirm',
+      '/v1/nutri/meals/$id/reanalyze',
+    ]);
+    expect(adapter.requests.every((r) => r.method == 'POST'), isTrue);
+  });
   testWidgets('detail polling waits for slow GET before refreshing again', (
     tester,
   ) async {

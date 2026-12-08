@@ -137,6 +137,7 @@ class _PhotoLoader {
               (image) => MealPhoto(
                 imageId: image.imageId,
                 slotNo: image.slotNo,
+                stage: image.aiDetectedStage,
                 previewUrl: image.previewUrl,
                 expiresAt: image.previewExpiresInSeconds == null
                     ? null

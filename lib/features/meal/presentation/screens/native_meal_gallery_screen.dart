@@ -222,6 +222,7 @@ class _GalleryPagesState extends State<_GalleryPages> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                MealStageBadge(stage: widget.photos[_index].stage),
                 IconButton(
                   tooltip: '上一张',
                   onPressed: !_zoomed && _index > 0 ? () => _move(-1) : null,

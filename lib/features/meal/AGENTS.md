@@ -17,3 +17,4 @@
 Android/Windows 真实入口为同目录 `native_meal_*_screen.dart`，平台开关在原页面入口；Web 保留原演示。逐菜修正载荷见 [meal_edit.dart](application/meal_edit.dart)，共享查询与可见轮询见 [nutrition](../../core/nutrition/application/nutrition_providers.dart) 和 [analysis_polling.dart](../../core/nutrition/application/analysis_polling.dart)。聚焦回归见 [meal_functional_test.dart](../../../test/meal_functional_test.dart)。
 
 真实与演示修正页共用 [离开保护](../../core/presentation/unsaved_form.dart)；无返回栈的删除／保存与宽屏离开检查回归见 [frontend_navigation_test](../../../test/frontend_navigation_test.dart)，真实窄屏与横屏键盘见 [native_layout_test](../../../test/native_layout_test.dart)。
+原餐补图与批次续传见 `application/supplement_batch.dart` 和 `presentation/widgets/meal_supplement_sheet.dart`。

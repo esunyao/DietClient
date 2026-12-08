@@ -164,6 +164,46 @@ class NutriApi {
   Future<Meal> meal(String id) async =>
       Meal.fromJson(await _request('$_base/meals/${_numeric(id)}'));
 
+  Future<PresignedImage> presignMealImage(
+    String id,
+    String fileName,
+    String contentType,
+    int length,
+    CancelToken cancel,
+  ) async => PresignedImage.fromJson(
+    await _request(
+      '$_base/meals/${_numeric(id)}/images/presign',
+      method: 'POST',
+      data: {
+        'fileName': fileName,
+        'contentType': contentType,
+        'contentLength': length,
+      },
+      cancelToken: cancel,
+    ),
+  );
+
+  Future<CaptureImage> confirmMealImage(
+    String id,
+    String imageId,
+    CancelToken cancel,
+  ) async => CaptureImage.fromJson(
+    await _request(
+      '$_base/meals/${_numeric(id)}/images/${_numeric(imageId)}/confirm',
+      method: 'POST',
+      cancelToken: cancel,
+    ),
+  );
+
+  Future<Meal> reanalyzeMeal(String id, CancelToken cancel) async =>
+      Meal.fromJson(
+        await _request(
+          '$_base/meals/${_numeric(id)}/reanalyze',
+          method: 'POST',
+          cancelToken: cancel,
+        ),
+      );
+
   Future<Meal> patchMealPortions(
     String id,
     List<MealPortionChange> items, {

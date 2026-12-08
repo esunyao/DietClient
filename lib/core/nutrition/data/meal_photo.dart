@@ -4,12 +4,14 @@ class MealPhoto {
     required this.imageId,
     required this.slotNo,
     this.previewUrl,
+    this.stage,
     this.expiresAt,
   });
 
   final String imageId;
   final int slotNo;
   final String? previewUrl;
+  final String? stage;
   final DateTime? expiresAt;
 }
 

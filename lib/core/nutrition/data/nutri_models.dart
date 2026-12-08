@@ -35,6 +35,8 @@ class CaptureImage {
   CaptureImage.fromJson(NutriJson j)
     : imageId = _id(j['imageId']),
       slotNo = j['slotNo'] as int,
+      uploadRound = j['uploadRound'] as int? ?? 1,
+      aiDetectedStage = j['aiDetectedStage'] as String?,
       objectKey = j['objectKey'] as String,
       contentType = j['contentType'] as String,
       contentLength = j['contentLength'] as int,
@@ -47,6 +49,8 @@ class CaptureImage {
       previewExpiresInSeconds = j['previewExpiresInSeconds'] as int?;
   final String imageId, objectKey, contentType, status;
   final int slotNo, contentLength;
+  final int uploadRound;
+  final String? aiDetectedStage;
   final DateTime? capturedAt;
   final DateTime createdAt;
   final String? previewUrl;
@@ -190,6 +194,10 @@ class Meal extends MealHistoryItem {
     : captureSessionId = j['captureSessionId'] as String,
       dinersCount = j['dinersCount'] as int? ?? 1,
       portionBasis = j['portionBasis'] as String? ?? 'before_only',
+      images = _list(j['images'] ?? [], CaptureImage.fromJson),
+      portionRefinementStatus =
+          j['portionRefinementStatus'] as String? ?? 'idle',
+      portionRefinementMessage = j['portionRefinementMessage'] as String?,
       reasonCode = (j['analysisReport'] as Map?)?['reasonCode'] as String?,
       timezone = j['timezone'] as String,
       items = _list(j['items'], MealItem.fromJson),
@@ -199,6 +207,17 @@ class Meal extends MealHistoryItem {
   final String captureSessionId, timezone;
   final int dinersCount;
   final String portionBasis;
+  final List<CaptureImage> images;
+  final String portionRefinementStatus;
+  final String? portionRefinementMessage;
+  bool get refining =>
+      const {'queued', 'analysing'}.contains(portionRefinementStatus);
+  bool get canSupplement =>
+      !refining &&
+      images.length < 10 &&
+      (const {'failed', 'needs_review'}.contains(analysisStatus) ||
+          (analysisStatus == 'completed' &&
+              items.any((i) => (i.estimatedWeightG ?? 0) > 0)));
   final String? reasonCode;
   final List<MealItem> items;
   final DateTime createdAt, updatedAt;

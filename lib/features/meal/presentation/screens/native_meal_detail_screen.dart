@@ -11,6 +11,7 @@ import '../../../../core/presentation/ui_preferences.dart';
 import '../../../../core/presentation/unsaved_form.dart';
 import '../../../../core/session/session_controller.dart';
 import '../widgets/meal_photo_widgets.dart';
+import '../widgets/meal_supplement_sheet.dart';
 import '../widgets/native_meal_widgets.dart';
 import '../widgets/meal_portion_summary_card.dart';
 import '../widgets/portion_sheet_panel.dart';
@@ -306,6 +307,17 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                   const SizedBox(height: 16),
                   // 照片区域与营养分析状态解耦，由照片条内部独立处理加载与重试。
                   MealPhotoStrip(mealId: meal.mealId),
+                  if (meal.canSupplement)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => showMealSupplement(context, meal),
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: const Text('补充图片'),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   _MealNutrientSummaryCard(
                     nutrients: plate && _dirty
