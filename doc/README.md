@@ -14,6 +14,8 @@ HealthServer 膳食应用的 Flutter 客户端。四主入口为首页、配餐�
 | 定位页面及演示语义 | [迁移对照](migration.md) → [功能导航](../lib/features/AGENTS.md) → [演示状态](../lib/demo/AGENTS.md) |
 | 核对现有认证 | [登录说明](authentication.md) → [认证模块](../lib/features/auth/AGENTS.md) |
 | 历史餐食照片、详情与相册 | [餐食导航](../lib/features/meal/AGENTS.md) → [膳食查询](../lib/core/nutrition/AGENTS.md) → [设置](../lib/features/settings/AGENTS.md) |
+| 原餐补图、餐后估残与个人分量 | [餐食使用说明](../lib/features/meal/doc/README.md) · [终态刷新与建议采纳回归](../test/meal_refinement_test.dart) · [补图续传回归](../test/meal_supplement_test.dart) |
+| 核对一期、二期签收范围与上线前验收 | [餐食分量交付审计](portion-audit.md) |
 | 真实资料、头像与健康档案 | [资料导航](../lib/features/profile/AGENTS.md) → [数据](../lib/features/profile/data/AGENTS.md) → [状态](../lib/features/profile/application/AGENTS.md) |
 | 运行、聚焦验证与实际结果 | [根说明](../README.md) → [工具](../tool/AGENTS.md) → [验证资源](../test/AGENTS.md) |
 | 理解平台宿主 | [Android](../android/AGENTS.md)、[Web](../web/AGENTS.md)、[Windows](../windows/AGENTS.md) |
