@@ -411,8 +411,9 @@ class MealStageBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (stage != 'before_meal' && stage != 'after_meal')
+    if (stage != 'before_meal' && stage != 'after_meal') {
       return const SizedBox.shrink();
+    }
     final before = stage == 'before_meal';
     return DecoratedBox(
       decoration: BoxDecoration(

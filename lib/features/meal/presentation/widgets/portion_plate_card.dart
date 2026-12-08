@@ -13,11 +13,13 @@ class PortionPlateCard extends StatefulWidget {
     required this.change,
     required this.onChange,
     required this.enabled,
+    this.suggestion,
   });
   final MealItem item;
   final MealPortionChange change;
   final void Function(MealPortionChange? value) onChange;
   final bool enabled;
+  final Widget? suggestion;
   @override
   State<PortionPlateCard> createState() => _PlateState();
 }
@@ -203,7 +205,9 @@ class _PlateState extends State<PortionPlateCard> {
               ],
             ),
             NativeNutrients(values: portionNutrients(item, r)),
-            if (item.aiConsumedRatio case final ai?)
+            if (widget.suggestion case final suggestion?)
+              suggestion
+            else if (item.aiConsumedRatio case final ai?)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [

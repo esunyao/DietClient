@@ -21,6 +21,11 @@ final _photos = [
     MealPhoto(
       imageId: 'image-$i',
       slotNo: i,
+      stage: i == 1
+          ? 'before_meal'
+          : i == 2
+          ? 'after_meal'
+          : 'unclear',
       previewUrl: 'https://images.test/$i',
     ),
 ];
@@ -114,6 +119,7 @@ void main() {
       await _pump(tester, imageId: 'image-2');
       await tester.pumpAndSettle();
       expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.text('餐后'), findsOneWidget);
       final image = tester.widget<OwnedMealImage>(
         find.byType(OwnedMealImage).first,
       );
@@ -122,6 +128,7 @@ void main() {
       await _pump(tester, imageId: 'missing');
       await tester.pumpAndSettle();
       expect(find.text('1 / 3'), findsOneWidget);
+      expect(find.text('餐前'), findsOneWidget);
     },
   );
 

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/media/media_coordinator.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/nutrition/application/nutrition_providers.dart';
 
 class SupplementPhoto {
@@ -36,8 +37,9 @@ class SupplementBatch {
         check();
         if (p.confirmed) continue;
         final image = p.image;
-        if (!p.uploaded && p.expiresAt?.isBefore(DateTime.now()) == true)
+        if (!p.uploaded && p.expiresAt?.isBefore(DateTime.now()) == true) {
           p.signed = null;
+        }
         if (p.signed == null) {
           final started = DateTime.now();
           p.signed = await api.presignMealImage(
@@ -57,7 +59,23 @@ class SupplementBatch {
           p.uploaded = true;
         }
         check();
-        await api.confirmMealImage(id, p.signed!.imageId, cancel);
+        try {
+          await api.confirmMealImage(id, p.signed!.imageId, cancel);
+        } on ApiFailure catch (e) {
+          if (e.status != 409 && e.code != 409) rethrow;
+          check();
+          final meal = await api.meal(id);
+          check();
+          if (!meal.images.any(
+            (i) =>
+                i.imageId == p.signed!.imageId &&
+                i.objectKey == p.signed!.objectKey &&
+                i.status == 'confirmed',
+          )) {
+            rethrow;
+          }
+        }
+        check();
         p.confirmed = true;
         changed();
       }

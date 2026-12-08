@@ -104,6 +104,31 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
     }
   }
 
+  Widget? _suggestion(Meal meal, MealItem item) {
+    final ai = item.aiConsumedRatio;
+    if (meal.analysisStatus != 'completed' ||
+        meal.portionRefinementStatus != 'completed' ||
+        item.ratioSource != 'user_adjusted' ||
+        ai == null ||
+        ai == item.consumedRatio) {
+      return null;
+    }
+    return TextButton.icon(
+      onPressed:
+          _busy ||
+              _draft.containsKey(item.itemId) ||
+              _invalid.contains(item.itemId) ||
+              _draftDiners != null
+          ? null
+          : () => _save(meal, [
+              MealPortionChange(item.itemId, ai, item.isSoloPortion),
+            ]),
+      icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+      style: TextButton.styleFrom(foregroundColor: const Color(0xff825516)),
+      label: Text('AI 餐后建议 ${formatNutrientAmount(ai * 100)}%，点此应用'),
+    );
+  }
+
   Future<void> _sheet(Meal meal, int index) async {
     final epoch = ref.read(sessionEpochProvider);
     final changes = await showModalBottomSheet<List<MealPortionChange>>(
@@ -281,11 +306,29 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
             NutritionPolling(
               refreshKey: widget.mealId,
               onRefresh: () => nutrition.refreshMealIfIdle(widget.mealId),
-              pending: analysisPending(meal.analysisStatus),
+              pending: analysisPending(meal.analysisStatus) || meal.refining,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _MealHeaderCard(meal: meal),
+                  if (meal.analysisStatus == 'completed' && meal.refining)
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LinearProgressIndicator(),
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text('正在结合新照片估算食用比例，原餐食数据不受影响。'),
+                        ),
+                      ],
+                    )
+                  else if (meal.analysisStatus == 'completed' &&
+                      const {
+                        'failed',
+                        'completed',
+                      }.contains(meal.portionRefinementStatus) &&
+                      meal.portionRefinementMessage != null)
+                    InfoBanner(text: meal.portionRefinementMessage!),
                   if (meal.items.isNotEmpty)
                     MealPortionSummaryCard(
                       diners: _draftDiners ?? meal.dinersCount,
@@ -294,20 +337,36 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                     ),
                   if (meal.analysisStatus == 'failed' &&
                       meal.reasonCode == 'MISSING_BEFORE_MEAL_IMAGE')
-                    const Card(
+                    Card(
                       color: AppColors.redSoft,
                       child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          '缺少餐前照片。请拍摄开餐前的整份菜品，重新记录这一餐。',
-                          style: TextStyle(color: AppColors.red),
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '缺少餐前照片，暂时无法估算整份菜品。',
+                              style: TextStyle(color: AppColors.red),
+                            ),
+                            TextButton.icon(
+                              onPressed: _busy || !meal.canSupplement
+                                  ? null
+                                  : () => showMealSupplement(context, meal),
+                              icon: const Icon(Icons.add_a_photo_outlined),
+                              label: const Text('补充餐前照片并重新分析'),
+                            ),
+                            if (meal.images.length >= 10)
+                              const Text('本餐照片已达 10 张上限。'),
+                          ],
                         ),
                       ),
                     ),
                   const SizedBox(height: 16),
                   // 照片区域与营养分析状态解耦，由照片条内部独立处理加载与重试。
                   MealPhotoStrip(mealId: meal.mealId),
-                  if (meal.canSupplement)
+                  if (meal.canSupplement &&
+                      !(meal.analysisStatus == 'failed' &&
+                          meal.reasonCode == 'MISSING_BEFORE_MEAL_IMAGE'))
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -333,6 +392,7 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                         key: ValueKey(meal.items[i].itemId),
                         item: meal.items[i],
                         change: _portion(meal.items[i]),
+                        suggestion: _suggestion(meal, meal.items[i]),
                         enabled: !_busy,
                         onChange: (v) => setState(() {
                           final item = meal.items[i];
@@ -353,6 +413,7 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                       _MealItemCard(
                         item: meal.items[i],
                         diners: meal.dinersCount,
+                        suggestion: _suggestion(meal, meal.items[i]),
                         onTap: _busy ? null : () => _sheet(meal, i),
                       ),
                   if (meal.analysisStatus == 'failed' &&
@@ -430,9 +491,11 @@ class _MealItemCard extends StatelessWidget {
     required this.item,
     required this.diners,
     required this.onTap,
+    this.suggestion,
   });
   final int diners;
   final VoidCallback? onTap;
+  final Widget? suggestion;
 
   final MealItem item;
 
@@ -471,6 +534,7 @@ class _MealItemCard extends StatelessWidget {
               ),
             ),
           ),
+          ?suggestion,
           if (item.notes != null) Text(item.notes!),
         ],
       ),

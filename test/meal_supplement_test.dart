@@ -35,7 +35,19 @@ class _Api extends FakeCaptureApi {
     String id,
     String imageId,
     CancelToken cancel,
-  ) => confirmImage(id, imageId);
+  ) async {
+    if (lostAck && confirmed.isNotEmpty) {
+      throw const ApiFailure('已确认', status: 409);
+    }
+    final saved = await confirmImage(id, imageId);
+    if (lostAck) throw const ApiFailure('连接中断');
+    return saved;
+  }
+
+  bool lostAck = false;
+  @override
+  Future<Meal> meal(String id) async =>
+      Meal.fromJson({...mealJson(), 'images': confirmed});
   bool conflict = false;
   @override
   Future<Meal> reanalyzeMeal(String id, CancelToken cancel) async {
@@ -72,6 +84,15 @@ void main() {
       'confirm:2',
       'reanalyze:12',
     ]);
+  });
+  test('确认回包丢失后核对服务端图片，既不重复上传也不丢掉整批', () async {
+    final api = _Api()..lostAck = true;
+    final batch = SupplementBatch()..photos.add(photo());
+    Future<void> send() =>
+        batch.submit(api, '12', CancelToken(), () async {}, () {});
+    await expectLater(send(), throwsA(isA<ApiFailure>()));
+    await send();
+    expect(api.calls, ['presign:1', 'put:1', 'confirm:1', 'reanalyze:12']);
   });
   test('上传期间重复点击和会话取消不确认、不调度', () async {
     final api = _Api()..putWait = Completer();

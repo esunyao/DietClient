@@ -31,7 +31,13 @@ class MealSupplementSheet extends ConsumerStatefulWidget {
 class _SheetState extends ConsumerState<MealSupplementSheet> {
   final batch = SupplementBatch();
   final cancel = CancelToken();
-  late final int epoch = ref.read(sessionEpochProvider);
+  late final int epoch;
+  @override
+  void initState() {
+    super.initState();
+    epoch = ref.read(sessionEpochProvider);
+  }
+
   bool busy = false;
   String? error;
   bool get current =>
@@ -98,7 +104,7 @@ class _SheetState extends ConsumerState<MealSupplementSheet> {
         if (current) setState(() {});
       },
     );
-    if (!current) return;
+    if (!mounted || !current) return;
     ref.read(nutritionManagerProvider).refreshAll();
     Navigator.pop(context);
   });

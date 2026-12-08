@@ -72,7 +72,7 @@ class ApiClient {
     r'^v1/(users/self(?:/[a-z-]+(?:/[0-9]+)?)?|files/avatar(?:/(presign|confirm))?)$',
   );
   static final RegExp _nutriPathPattern = RegExp(
-    r'^v1/nutri/(capture-policy|capture-sessions(?:/drafts|/[0-9a-fA-F-]{36}(?:/(?:images/presign|images/[0-9]+(?:/confirm)?|submit|retry))?)?|meals(?:/[0-9]+(?:/(?:images/presign|images/[0-9]+/confirm|reanalyze))?)?|summaries/(?:daily|daily-trend))$',
+    r'^v1/nutri/(capture-policy|capture-sessions(?:/drafts|/[0-9a-fA-F-]{36}(?:/(?:images/presign|images/[0-9]+(?:/confirm)?|submit|retry))?)?|meals(?:/[0-9]+(?:/(?:images/presign|images/[0-9]+/confirm|reanalyze|portions))?)?|summaries/(?:daily|daily-trend))$',
   );
 
   final ApiConfig config;

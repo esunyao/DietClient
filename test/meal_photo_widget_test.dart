@@ -446,6 +446,7 @@ void main() {
                 const MealPhoto(
                   imageId: 'image-2',
                   slotNo: 2,
+                  stage: 'after_meal',
                   previewUrl: 'https://images.test/two',
                 ),
               ]),
@@ -459,6 +460,8 @@ void main() {
       expect(find.text('等待分析'), findsOneWidget);
       await tester.ensureVisible(find.byType(MealPhotoStrip));
       await tester.pumpAndSettle();
+      expect(find.text('餐后'), findsOneWidget);
+      expect(find.text('餐前'), findsNothing);
       await tester.tap(
         find.byWidgetPredicate(
           (widget) =>

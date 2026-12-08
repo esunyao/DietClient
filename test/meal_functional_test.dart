@@ -182,6 +182,9 @@ void main() {
       '/v1/nutri/meals/$id/reanalyze',
     ]);
     expect(adapter.requests.every((r) => r.method == 'POST'), isTrue);
+    await api.patchMealPortions(id, [const MealPortionChange(id, .5, false)]);
+    expect(adapter.requests.last.method, 'PATCH');
+    expect(adapter.requests.last.uri.path, '/v1/nutri/meals/$id/portions');
   });
   testWidgets('detail polling waits for slow GET before refreshing again', (
     tester,
