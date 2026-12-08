@@ -409,15 +409,18 @@ class MealStageBadge extends StatelessWidget {
   const MealStageBadge({super.key, required this.stage});
   final String? stage;
 
+  static bool visible(String? stage) =>
+      stage == 'before_meal' || stage == 'after_meal';
+
   @override
   Widget build(BuildContext context) {
-    if (stage != 'before_meal' && stage != 'after_meal') {
+    if (!visible(stage)) {
       return const SizedBox.shrink();
     }
     final before = stage == 'before_meal';
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: before ? const Color(0xff17664f) : const Color(0xff825516),
+        color: before ? AppColors.primary : AppColors.amberInk,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Padding(

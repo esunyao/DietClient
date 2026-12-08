@@ -105,7 +105,6 @@ class _SheetState extends ConsumerState<MealSupplementSheet> {
       },
     );
     if (!mounted || !current) return;
-    ref.read(nutritionManagerProvider).refreshAll();
     Navigator.pop(context);
   });
 
@@ -120,6 +119,11 @@ class _SheetState extends ConsumerState<MealSupplementSheet> {
     final room = batch.photos.length + widget.meal.images.length < 10;
     return PopScope(
       canPop: !busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && current && batch.photos.any((photo) => photo.confirmed)) {
+          ref.read(nutritionManagerProvider).refreshAll();
+        }
+      },
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),

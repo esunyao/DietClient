@@ -106,11 +106,12 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
 
   Widget? _suggestion(Meal meal, MealItem item) {
     final ai = item.aiConsumedRatio;
+    final shared = meal.dinersCount > 1;
     if (meal.analysisStatus != 'completed' ||
         meal.portionRefinementStatus != 'completed' ||
-        item.ratioSource != 'user_adjusted' ||
+        (!shared && item.ratioSource != 'user_adjusted') ||
         ai == null ||
-        ai == item.consumedRatio) {
+        samePortionChoice(ai, item.consumedRatio)) {
       return null;
     }
     return TextButton.icon(
@@ -124,8 +125,10 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
               MealPortionChange(item.itemId, ai, item.isSoloPortion),
             ]),
       icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-      style: TextButton.styleFrom(foregroundColor: const Color(0xff825516)),
-      label: Text('AI 餐后建议 ${formatNutrientAmount(ai * 100)}%，点此应用'),
+      style: TextButton.styleFrom(foregroundColor: AppColors.amberInk),
+      label: Text(
+        'AI ${shared ? '整桌估残' : '餐后建议'} ${formatNutrientAmount(ai * 100)}%，点此应用',
+      ),
     );
   }
 
@@ -306,6 +309,7 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
             NutritionPolling(
               refreshKey: widget.mealId,
               onRefresh: () => nutrition.refreshMealIfIdle(widget.mealId),
+              onSettled: () => nutrition.refreshAnalysisResults(meal),
               pending: analysisPending(meal.analysisStatus) || meal.refining,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,6 +343,15 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                       meal.reasonCode == 'MISSING_BEFORE_MEAL_IMAGE')
                     Card(
                       color: AppColors.redSoft,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppLayout.cardRadius,
+                        ),
+                        side: BorderSide(
+                          color: AppColors.red.withValues(alpha: 0.28),
+                        ),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -348,6 +361,7 @@ class _DetailState extends ConsumerState<NativeMealDetailScreen> {
                               '缺少餐前照片，暂时无法估算整份菜品。',
                               style: TextStyle(color: AppColors.red),
                             ),
+                            const SizedBox(height: 8),
                             TextButton.icon(
                               onPressed: _busy || !meal.canSupplement
                                   ? null

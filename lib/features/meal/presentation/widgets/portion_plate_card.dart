@@ -126,6 +126,7 @@ class _PlateState extends State<PortionPlateCard> {
                         '实吃 ${formatNutrientAmount(w == null ? null : w * r)} g / 整份 ${formatNutrientAmount(w)} g',
                         style: figures,
                       ),
+                      const SizedBox(height: 8),
                       TextField(
                         controller: input,
                         focusNode: focus,
@@ -178,10 +179,10 @@ class _PlateState extends State<PortionPlateCard> {
                 for (final entry in const {
                   '未吃': 0.0,
                   '尝一口': .1,
-                  '¼': .25,
-                  '⅓': .3333,
-                  '½': .5,
-                  '¾': .75,
+                  '1/4': .25,
+                  '1/3': .3333,
+                  '1/2': .5,
+                  '3/4': .75,
                   '全吃': 1.0,
                   '1.5×': 1.5,
                   '2×': 2.0,
@@ -206,7 +207,7 @@ class _PlateState extends State<PortionPlateCard> {
             ),
             NativeNutrients(values: portionNutrients(item, r)),
             if (widget.suggestion case final suggestion?)
-              suggestion
+              Align(alignment: Alignment.centerLeft, child: suggestion)
             else if (item.aiConsumedRatio case final ai?)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,

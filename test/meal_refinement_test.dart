@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:diet_client/core/nutrition/application/nutrition_providers.dart';
 import 'package:diet_client/core/presentation/ui_preferences.dart';
 import 'package:diet_client/features/meal/presentation/screens/native_meal_detail_screen.dart';
+import 'package:diet_client/features/meal/presentation/widgets/meal_photo_widgets.dart';
 import 'package:diet_client/features/meal/presentation/widgets/portion_plate_card.dart';
 import 'package:diet_ui/diet_ui.dart';
 import 'package:flutter/material.dart';
@@ -12,19 +13,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'meal_capture_functional_test.dart' show FakeCaptureApi;
+import 'meal_capture_functional_test.dart' show FakeCaptureApi, imageJson;
 import 'meal_functional_test.dart' show mealJson;
 
 class _Api extends FakeCaptureApi {
   String status = 'completed', refinement = 'idle';
   String? reason, message;
   double ratio = .4;
+  int diners = 1;
   final writes = <List<MealPortionChange>>[];
   @override
   Future<Meal> meal(String id) async {
     final json = mealJson();
     json.addAll({
       'analysisStatus': status,
+      'dinersCount': diners,
       'portionRefinementStatus': refinement,
       'portionRefinementMessage': message,
       'analysisReport': {'reasonCode': reason},
@@ -38,7 +41,7 @@ class _Api extends FakeCaptureApi {
         : [
             {
               ...item,
-              'ratioSource': 'user_adjusted',
+              'ratioSource': diners > 1 ? 'diners_default' : 'user_adjusted',
               'consumedRatio': ratio,
               'aiConsumedRatio': .75,
             },
@@ -57,6 +60,62 @@ class _Api extends FakeCaptureApi {
     ratio = items.single.ratio;
     return meal(id);
   }
+}
+
+class _PollingApi extends _Api {
+  var kcal = 100;
+  int captures = 0, summaries = 0, histories = 0, trends = 0;
+  Map<String, dynamic> get day => {
+    'localDate': '2026-10-20',
+    'updatedAt': '2026-10-20T12:00:00Z',
+    'mealCount': 1,
+    'mealBreakdown': [],
+    'nutrients': [
+      {
+        'nutrientCode': 'ENERGY_KCAL',
+        'nutrientName': '能量',
+        'unit': 'kcal',
+        'amount': kcal,
+      },
+    ],
+  };
+
+  @override
+  Future<CaptureSession> captureSession(String id) {
+    captures++;
+    return super.captureSession(id);
+  }
+
+  @override
+  Future<DailySummary> dailySummary(String date) async {
+    summaries++;
+    return DailySummary.fromJson(day);
+  }
+
+  @override
+  Future<DailyTrend> dailyTrend(TrendQuery query) async {
+    trends++;
+    return DailyTrend.fromJson({
+      'dateFrom': query.dateFrom,
+      'dateTo': query.dateTo,
+      'days': [day],
+    });
+  }
+
+  @override
+  Future<MealPage> meals([MealQuery query = defaultMealQuery]) async {
+    histories++;
+    return MealPage.fromJson({
+      'items': [
+        {...mealJson(), ...day},
+      ],
+      'page': 1,
+      'pageSize': 20,
+      'total': 1,
+    });
+  }
+
+  List<int> get reads => [captures, summaries, histories, trends];
 }
 
 const _screen = ValueKey('refinement-review');
@@ -88,6 +147,8 @@ Future<ProviderContainer> _showDetail(
   final c = ProviderContainer(
     overrides: [
       nutritionApiProvider.overrideWithValue(api),
+      if (api is _PollingApi)
+        mealPhotoPresentationEnabledProvider.overrideWithValue(true),
       persistentUiPreferencesProvider.overrideWithValue(false),
     ],
   );
@@ -136,6 +197,71 @@ Future<ProviderContainer> _showDetail(
 }
 
 void main() {
+  for (final refinement in [false, true]) {
+    testWidgets('轮询终态只刷新一次照片角标和三处营养数据：延伸=$refinement', (t) async {
+      final api = _PollingApi()
+        ..status = refinement ? 'completed' : 'analysing'
+        ..refinement = refinement ? 'analysing' : 'idle'
+        ..confirmed.addAll([imageJson('1'), imageJson('2')]);
+      final c = await _showDetail(t, api, 390);
+      const date = '2026-10-20';
+      final summary = dailySummaryProvider(date);
+      final history = mealsProvider(defaultMealQuery);
+      final trend = dailyTrendProvider((dateFrom: date, dateTo: date));
+      c.listen(summary, (_, _) {});
+      c.listen(history, (_, _) {});
+      c.listen(trend, (_, _) {});
+      Future<void> tick() async {
+        await t.pump(const Duration(seconds: 3));
+        await t.pump();
+        await t.pump();
+      }
+
+      List<num?> amounts() => [
+        c.read(summary).requireValue.nutrients.single.amount,
+        c.read(history).requireValue.items.single.nutrients.single.amount,
+        c.read(trend).requireValue.days.single.nutrients.single.amount,
+      ];
+      await tick();
+      expect(amounts(), [100, 100, 100]);
+      expect(api.reads, [1, 1, 1, 1]);
+      expect(find.text('餐后'), findsNothing);
+      api.status = 'completed';
+      api.refinement = refinement ? 'completed' : 'idle';
+      api.kcal = 75;
+      api.confirmed[0]['aiDetectedStage'] = 'before_meal';
+      api.confirmed[1]['aiDetectedStage'] = 'after_meal';
+      await tick();
+      await t.pumpAndSettle();
+      expect(find.text('餐前'), findsOneWidget);
+      expect(find.text('餐后'), findsOneWidget);
+      expect(amounts(), [75, 75, 75]);
+      expect(api.reads, [2, 2, 2, 2]);
+      if (refinement) await snapshot(t, 'phone-photo-stages');
+      c.invalidate(mealProvider('9007199254740993'));
+      await tick();
+      expect(api.reads, [2, 2, 2, 2]);
+    });
+  }
+  testWidgets('多人餐默认方案按菜应用整桌建议，近似比例不重复提示', (t) async {
+    final api = _Api()
+      ..diners = 3
+      ..refinement = 'completed';
+    final c = await _showDetail(t, api, 390);
+    final apply = find.text('AI 整桌估残 75%，点此应用');
+    expect(find.byType(PortionPlateCard), findsNothing);
+    await t.ensureVisible(apply);
+    await t.pumpAndSettle();
+    await snapshot(t, 'phone-shared-suggestion');
+    await t.tap(apply);
+    await t.pumpAndSettle();
+    expect(api.writes.single.single.itemId, '9007199254740994');
+    expect(api.writes.single.single.ratio, .75);
+    api.ratio = .7501;
+    c.invalidate(mealProvider('9007199254740993'));
+    await t.pumpAndSettle();
+    expect(apply, findsNothing);
+  });
   testWidgets('缺少餐前图在原餐补图，其他失败不误用专项提示', (t) async {
     final api = _Api()
       ..status = 'failed'
@@ -183,6 +309,9 @@ void main() {
             .read(uiPreferencesProvider.notifier)
             .setMealPortionStyle(MealPortionStyle.plate);
         await t.pumpAndSettle();
+        for (final label in ['1/4', '1/3', '1/2', '3/4']) {
+          expect(find.widgetWithText(ChoiceChip, label), findsWidgets);
+        }
         t
             .widget<PortionPlateCard>(find.byType(PortionPlateCard).last)
             .onChange(const MealPortionChange('2', .52, false));

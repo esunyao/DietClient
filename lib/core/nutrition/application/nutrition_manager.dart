@@ -65,6 +65,14 @@ class NutritionManager {
     }
   }
 
+  void refreshAnalysisResults(Meal meal) {
+    _ref.invalidate(captureSessionProvider(meal.captureSessionId));
+    refreshPhotos(meal.mealId);
+    _ref.invalidate(mealsProvider);
+    refreshDailySummary(meal.localDate);
+    _ref.invalidate(dailyTrendProvider);
+  }
+
   /// 失效指定筛选条件的餐食列表查询。
   void refreshMeals(MealQuery query) => _ref.invalidate(mealsProvider(query));
 

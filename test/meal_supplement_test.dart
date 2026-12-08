@@ -1,15 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:diet_client/core/media/media_coordinator.dart';
 import 'package:diet_client/core/network/api_client.dart';
 import 'package:diet_client/core/nutrition/application/nutrition_providers.dart';
 import 'package:diet_client/features/meal/application/supplement_batch.dart';
+import 'package:diet_client/features/meal/presentation/widgets/meal_supplement_sheet.dart';
+import 'package:diet_client/core/privacy/ai_consent.dart';
 
-import 'meal_capture_functional_test.dart' show FakeCaptureApi, imageJson;
+import 'meal_capture_functional_test.dart'
+    show FakeCaptureApi, FakeMealMedia, imageJson;
 import 'meal_functional_test.dart' show mealJson;
 
 class _Api extends FakeCaptureApi {
@@ -47,7 +53,7 @@ class _Api extends FakeCaptureApi {
   bool lostAck = false;
   @override
   Future<Meal> meal(String id) async =>
-      Meal.fromJson({...mealJson(), 'images': confirmed});
+      Meal.fromJson({...mealJson(), 'mealId': id, 'images': confirmed});
   bool conflict = false;
   @override
   Future<Meal> reanalyzeMeal(String id, CancelToken cancel) async {
@@ -57,7 +63,74 @@ class _Api extends FakeCaptureApi {
   }
 }
 
+class _Media extends FakeMealMedia {
+  @override
+  Future<XFile?> pick({
+    required MediaPurpose purpose,
+    required ImageSource source,
+    String? contextId,
+  }) async {
+    expect(contextId, 'supplement:12');
+    return XFile.fromData(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      ),
+    );
+  }
+}
+
 void main() {
+  testWidgets('部分确认后关闭补图面板会更新原餐照片数', (t) async {
+    final api = _Api()..failConfirmId = '2';
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nutritionApiProvider.overrideWithValue(api),
+          mediaCoordinatorProvider.overrideWithValue(_Media()),
+          aiNutritionConsentProvider.overrideWith((_) async => true),
+          capturePolicyProvider.overrideWith(
+            (_) async => CapturePolicy.fromJson({
+              'maxImageCount': 10,
+              'maxFileSizeBytes': 1000,
+              'allowedContentTypes': ['image/png'],
+              'sessionExpiresInSeconds': 300,
+              'maxDraftSessionCount': 5,
+              'draftExpiresInSeconds': 300,
+            }),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) {
+                final meal = ref.watch(mealProvider('12')).value;
+                return TextButton(
+                  onPressed: meal == null
+                      ? null
+                      : () => showMealSupplement(context, meal),
+                  child: Text('已确认 ${meal?.images.length ?? 0} 张'),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('已确认 0 张'));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.text('选择照片'));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('提交并分析'));
+    await t.pumpAndSettle();
+    expect(find.text('已确认'), findsOneWidget);
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    expect(find.text('已确认 1 张'), findsOneWidget);
+    expect(api.calls, isNot(contains('reanalyze:12')));
+  });
   final bytes = Uint8List.fromList([1, 2, 3]);
   SupplementPhoto photo() => SupplementPhoto(
     SelectedImage(

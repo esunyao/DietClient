@@ -115,12 +115,14 @@ class NutritionPolling extends ConsumerStatefulWidget {
     required this.pending,
     required this.child,
     required this.onRefresh,
+    this.onSettled,
     this.refreshKey,
     this.expandChild = false,
   });
   final bool pending;
   final Widget child;
   final VoidCallback onRefresh;
+  final VoidCallback? onSettled;
   final Object? refreshKey;
 
   /// 是否在有界页面主体中撑满剩余高度；页面级使用传 `true`，内联区块保持自然高度。
@@ -169,9 +171,23 @@ class _NutritionPollingState extends ConsumerState<NutritionPolling>
     }
     if (!widget.pending) _expired = false;
     // 待分析状态结束后集中失效共享营养查询，安排到帧后以避开构建阶段。
-    if (oldWidget.pending && !widget.pending) {
+    if (oldWidget.refreshKey == widget.refreshKey &&
+        oldWidget.pending &&
+        !widget.pending) {
+      final key = widget.refreshKey;
+      final epoch = ref.read(sessionEpochProvider);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) refreshNutrition(ref);
+        if (!mounted ||
+            widget.refreshKey != key ||
+            ref.read(sessionEpochProvider) != epoch) {
+          return;
+        }
+        final settled = widget.onSettled;
+        if (settled == null) {
+          refreshNutrition(ref);
+        } else {
+          settled();
+        }
       });
     }
     _schedule();
